@@ -361,6 +361,34 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .number-action:hover { color: #df4d52; background: #fff5f4; }
 .number-disclaimer { display: flex; align-items: flex-start; gap: 7px; color: #9ba5b1; font-size: 8px; line-height: 1.55; }
 .number-disclaimer svg { flex: 0 0 auto; color: #c29a5c; }
+.test-sms-card { padding: 20px 21px; }
+.test-sms-card > .section-title-row { margin-bottom: 8px; }
+.test-sms-icon { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 9px; color: #5377a7; background: #edf2ff; }
+.test-sms-description { margin: 0 0 13px; color: #647286; font-size: 10px; line-height: 1.6; }
+.test-sms-auth { display: grid; justify-items: start; gap: 10px; padding: 14px; border: 1px solid #e8edf3; border-radius: 9px; background: #fbfcfe; }
+.test-sms-auth p, .test-sms-auth-status { margin: 0; color: #59687b; font-size: 10px; line-height: 1.6; }
+.test-sms-auth-status { padding: 7px 0; }
+.test-sms-account { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 9px 10px; border: 1px solid #e8edf3; border-radius: 8px; color: #59687b; background: #fbfcfe; font-size: 9px; }
+.test-sms-account strong { color: #344156; font-weight: 600; overflow-wrap: anywhere; }
+.test-sms-form { display: grid; gap: 11px; }
+.test-sms-form label { display: grid; gap: 6px; color: #59687b; font-size: 9px; font-weight: 600; }
+.test-sms-form input, .test-sms-form textarea { width: 100%; padding: 9px 10px; border: 1px solid #e3e8ee; border-radius: 7px; color: #344156; background: #fff; font: 10px "DM Sans", sans-serif; }
+.test-sms-form input { height: 37px; }
+.test-sms-form textarea { min-height: 70px; resize: vertical; line-height: 1.5; }
+.test-sms-field-hint { color: #5f6d80; font-size: 8px; font-weight: 400; line-height: 1.5; }
+.test-sms-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.test-sms-form-footer > span { color: #68778a; font-size: 8px; }
+.test-sms-form .primary-button:disabled { cursor: not-allowed; opacity: .55; }
+.test-sms-note { display: flex; align-items: flex-start; gap: 7px; margin-top: 12px; color: #5f6d80; font-size: 8px; line-height: 1.55; }
+.test-sms-note svg { flex: 0 0 auto; color: #7b80bb; }
+.test-sms-feedback { display: flex; align-items: flex-start; gap: 6px; margin: 12px 0 0; font-size: 9px; line-height: 1.5; }
+.test-sms-feedback svg { flex: 0 0 auto; }
+.test-sms-feedback--success { color: #326a56; }
+.test-sms-feedback--error { color: #a22d36; }
+@media (max-width: 520px) {
+  .test-sms-card { padding: 16px; }
+  .test-sms-account { align-items: flex-start; }
+}
 .action-plan-card { padding-bottom: 14px; }
 .action-plan-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #7380be; background: #eff0ff; }
 .plan-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 17px 0 2px; }

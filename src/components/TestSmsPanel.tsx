@@ -2,7 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Info, MessageSquareText, ShieldCheck } from "lucide-react";
 import { Modal } from "./Modal";
-import { getSupabaseClient } from "../services/supabase";
+import {
+  clearOAuthReturnToActions,
+  getSupabaseClient,
+  prepareOAuthReturnToActions,
+} from "../services/supabase";
 
 const alertIdPattern = /^sos-[a-zA-Z0-9][a-zA-Z0-9-]{5,119}$/;
 const testMessagePrefix = "SOS TEST ONLY:";
@@ -37,9 +41,9 @@ export function TestSmsPanel() {
     if (!supabase) return;
 
     let active = true;
-    let sessionEventReceived = false;
+    let authStateResolved = false;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      sessionEventReceived = true;
+      if (_event !== "INITIAL_SESSION" || nextSession !== null) authStateResolved = true;
       if (!active) return;
       setSession(nextSession);
       setAuthLoading(false);
@@ -48,14 +52,16 @@ export function TestSmsPanel() {
 
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
-      if (!sessionEventReceived) setSession(data.session);
+      if (!authStateResolved) setSession(data.session);
       setAuthLoading(false);
-      if (error) setAuthMessage("The saved sign-in could not be restored. Sign in with Google again.");
+      if (error && !authStateResolved) setAuthMessage("The saved sign-in could not be restored. Sign in with Google again.");
     }).catch(() => {
       if (!active) return;
-      setSession(null);
+      if (!authStateResolved) {
+        setSession(null);
+        setAuthMessage("The saved sign-in could not be restored. Sign in with Google again.");
+      }
       setAuthLoading(false);
-      setAuthMessage("The saved sign-in could not be restored. Sign in with Google again.");
     });
 
     return () => {
@@ -68,13 +74,18 @@ export function TestSmsPanel() {
     if (!supabase || isAuthBusy) return;
     setIsAuthBusy(true);
     setAuthMessage(null);
+    prepareOAuthReturnToActions();
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: window.location.origin },
       });
-      if (error) setAuthMessage("Google sign-in could not be started. Check the Supabase OAuth configuration.");
+      if (error) {
+        clearOAuthReturnToActions();
+        setAuthMessage("Google sign-in could not be started. Check the Supabase OAuth configuration.");
+      }
     } catch {
+      clearOAuthReturnToActions();
       setAuthMessage("Google sign-in could not be started. Check the Supabase OAuth configuration.");
     } finally {
       setIsAuthBusy(false);

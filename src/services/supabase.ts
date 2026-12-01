@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-let client: SupabaseClient | null | undefined;
+const oauthReturnKey = "emergency-sos:oauth-return-started-at";
+const oauthReturnMaxAgeMs = 10 * 60 * 1000;
 
 function isAllowedSupabaseUrl(value: string): boolean {
   try {
@@ -20,22 +21,51 @@ function isAllowedSupabaseUrl(value: string): boolean {
   }
 }
 
-export function getSupabaseClient(): SupabaseClient | null {
-  if (client !== undefined) return client;
-
+function createConfiguredClient(): SupabaseClient | null {
   const url = import.meta.env.VITE_SUPABASE_URL?.trim() ?? "";
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
-  if (!url || !anonKey || !isAllowedSupabaseUrl(url)) {
-    client = null;
-    return client;
-  }
+  if (!url || !anonKey || !isAllowedSupabaseUrl(url)) return null;
 
-  client = createClient(url, anonKey, {
+  return createClient(url, anonKey, {
     auth: {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: true,
+      flowType: "pkce",
     },
   });
+}
+
+const client = createConfiguredClient();
+
+export function getSupabaseClient(): SupabaseClient | null {
   return client;
+}
+
+export function prepareOAuthReturnToActions(): void {
+  try {
+    window.sessionStorage.setItem(oauthReturnKey, String(Date.now()));
+  } catch {
+    // Authentication can still proceed if this browser blocks session storage.
+  }
+}
+
+export function shouldReturnToActionsAfterOAuth(): boolean {
+  try {
+    const storedValue = window.sessionStorage.getItem(oauthReturnKey);
+    if (!storedValue) return false;
+    const startedAt = Number(storedValue);
+    const age = Date.now() - startedAt;
+    return Number.isSafeInteger(startedAt) && age >= 0 && age <= oauthReturnMaxAgeMs;
+  } catch {
+    return false;
+  }
+}
+
+export function clearOAuthReturnToActions(): void {
+  try {
+    window.sessionStorage.removeItem(oauthReturnKey);
+  } catch {
+    // Storage cleanup is best-effort; the timestamp also expires automatically.
+  }
 }

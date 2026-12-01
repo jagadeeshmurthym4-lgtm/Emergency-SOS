@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -15,9 +15,18 @@ const mocks = vi.hoisted(() => {
   }));
   const signInWithOAuth = vi.fn(async () => ({ data: { provider: "google", url: null }, error: null }));
   const signOut = vi.fn(async () => ({ error: null }));
+  const shouldReturnToActionsAfterOAuth = vi.fn(() => false);
+  const authListeners: Array<(event: string, session: typeof adminSession | null) => void> = [];
+  const onAuthStateChange = vi.fn((callback: (event: string, session: typeof adminSession | null) => void) => {
+    authListeners.push(callback);
+    return { data: { subscription: { unsubscribe: vi.fn() } } };
+  });
   return {
     adminSession,
+    authListeners,
     getSession,
+    onAuthStateChange,
+    shouldReturnToActionsAfterOAuth,
     signInWithOAuth,
     signOut,
     supabaseClient: {
@@ -25,22 +34,26 @@ const mocks = vi.hoisted(() => {
         getSession,
         signInWithOAuth,
         signOut,
-        onAuthStateChange: vi.fn(() => ({
-          data: { subscription: { unsubscribe: vi.fn() } },
-        })),
+        onAuthStateChange,
       },
     },
   };
 });
 
 vi.mock("../services/supabase", () => ({
+  clearOAuthReturnToActions: vi.fn(),
   getSupabaseClient: () => mocks.supabaseClient,
+  prepareOAuthReturnToActions: vi.fn(),
+  shouldReturnToActionsAfterOAuth: mocks.shouldReturnToActionsAfterOAuth,
 }));
 
 const fetchMock = vi.fn<typeof fetch>();
 
 describe("test SMS UI", () => {
   beforeEach(() => {
+    mocks.authListeners.length = 0;
+    mocks.onAuthStateChange.mockClear();
+    mocks.shouldReturnToActionsAfterOAuth.mockReset().mockReturnValue(false);
     mocks.getSession.mockReset().mockResolvedValue({ data: { session: mocks.adminSession }, error: null });
     mocks.signInWithOAuth.mockReset().mockResolvedValue({ data: { provider: "google", url: null }, error: null });
     mocks.signOut.mockReset().mockResolvedValue({ error: null });
@@ -121,6 +134,47 @@ describe("test SMS UI", () => {
       options: { redirectTo: window.location.origin },
     });
     expect(screen.queryByLabelText(/Alert ID from local history/)).not.toBeInTheDocument();
+  });
+
+  it("updates the test-SMS panel when Supabase reports the OAuth callback session", async () => {
+    mocks.getSession.mockResolvedValueOnce({ data: { session: null }, error: null });
+    render(<TestSmsPanel />);
+
+    expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeInTheDocument();
+    act(() => {
+      mocks.authListeners[0]?.("SIGNED_IN", mocks.adminSession);
+    });
+    expect(await screen.findByText(/Signed in as/)).toBeInTheDocument();
+    expect(screen.getByText("admin@example.com")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
+  });
+
+  it("returns to Emergency Actions after OAuth so the restored user is visible", async () => {
+    mocks.shouldReturnToActionsAfterOAuth.mockReturnValueOnce(true);
+    render(<App />);
+
+    expect(await screen.findByText("admin@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Test SMS integration" })).toBeInTheDocument();
+  });
+
+  it("does not let an early empty INITIAL_SESSION event override a restored OAuth session", async () => {
+    let finishRestore!: (value: Awaited<ReturnType<typeof mocks.getSession>>) => void;
+    mocks.getSession.mockImplementationOnce(() => new Promise((resolve) => {
+      finishRestore = resolve;
+    }));
+    render(<TestSmsPanel />);
+
+    await screen.findByRole("status");
+    act(() => {
+      mocks.authListeners[0]?.("INITIAL_SESSION", null);
+    });
+    expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeInTheDocument();
+
+    await act(async () => {
+      finishRestore({ data: { session: mocks.adminSession }, error: null });
+    });
+    expect(await screen.findByText("admin@example.com")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
   });
 
   it("signs out only the current browser session", async () => {

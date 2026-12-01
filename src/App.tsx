@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, CircleHelp } from "lucide-react";
 import { Modal } from "./components/Modal";
 import { MobileNavigation, Sidebar } from "./components/Navigation";
@@ -10,6 +10,7 @@ import { Settings } from "./screens/Settings";
 import { createId, loadAlerts, saveAlerts, transitionAlertStatus } from "./services/alerts";
 import { loadContacts, saveContacts } from "./services/contacts";
 import { requestCurrentLocation } from "./services/geolocation";
+import { clearOAuthReturnToActions, shouldReturnToActionsAfterOAuth } from "./services/supabase";
 import type { AlertEvent, AlertRecord, Contact, Screen } from "./types";
 
 type Notice = { title: string; message: string };
@@ -19,7 +20,9 @@ function createEvent(type: AlertEvent["type"], message: string): AlertEvent {
 }
 
 export default function App() {
-  const [activeScreen, setActiveScreen] = useState<Screen>("Overview");
+  const [activeScreen, setActiveScreen] = useState<Screen>(() =>
+    shouldReturnToActionsAfterOAuth() ? "Emergency actions" : "Overview",
+  );
   const [notice, setNotice] = useState<Notice | null>(null);
   const [initialAlerts] = useState(() => loadAlerts());
   const [initialContacts] = useState(() => loadContacts());
@@ -29,6 +32,10 @@ export default function App() {
   const [storageWarning, setStorageWarning] = useState<string | null>(initialAlerts.warning);
   const [contactStorageWarning, setContactStorageWarning] = useState<string | null>(initialContacts.warning);
   const [requestingLocationAlertId, setRequestingLocationAlertId] = useState<string | null>(null);
+
+  useEffect(() => {
+    clearOAuthReturnToActions();
+  }, []);
 
   const activeAlert = [...alerts].reverse().find((alert) => alert.status === "ACTIVE") ?? null;
   const latestAlert = [...alerts].sort((left, right) => Date.parse(right.activatedAt) - Date.parse(left.activatedAt))[0] ?? null;

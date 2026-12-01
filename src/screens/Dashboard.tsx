@@ -1,0 +1,212 @@
+import { useState } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Clock3,
+  Check,
+  Phone,
+  ShieldCheck,
+  Siren,
+  UsersRound,
+} from "lucide-react";
+import { ActiveAlertPanel } from "../components/ActiveAlertPanel";
+import { Avatar } from "../components/Avatar";
+import { EventTimeline, formatTimestamp } from "../components/EventTimeline";
+import { Modal } from "../components/Modal";
+import type { AlertRecord, Contact, LocationState, Screen } from "../types";
+
+type DashboardProps = {
+  alerts: AlertRecord[];
+  contacts: Contact[];
+  activeAlert: AlertRecord | null;
+  isRequestingLocation: boolean;
+  locationState: LocationState;
+  onActivate: () => void;
+  onCancel: (alertId: string) => void;
+  onNavigate: (screen: Screen) => void;
+  onRequestLocation: (alertId: string) => void;
+  onResolve: (alertId: string) => void;
+};
+
+export function Dashboard({
+  alerts,
+  contacts,
+  activeAlert,
+  isRequestingLocation,
+  locationState,
+  onActivate,
+  onCancel,
+  onNavigate,
+  onRequestLocation,
+  onResolve,
+}: DashboardProps) {
+  const [confirmActivation, setConfirmActivation] = useState(false);
+  const now = new Date();
+  const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
+  const todayLabel = new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(now).toUpperCase();
+  const recentEvents = alerts
+    .flatMap((alert) => alert.events.map((event) => ({ alert, event })))
+    .sort((left, right) => Date.parse(right.event.timestamp) - Date.parse(left.event.timestamp))
+    .slice(0, 2);
+  const recentAlerts = [...alerts]
+    .sort((left, right) => Date.parse(right.activatedAt) - Date.parse(left.activatedAt))
+    .slice(0, 2);
+  const selectedContacts = contacts.filter((contact) => contact.selectedForAlerts);
+  const locationAvailability = {
+    idle: "Not requested",
+    captured: "Available",
+    denied: "Permission denied",
+    error: "Unavailable",
+    unsupported: "Unsupported",
+  }[locationState];
+
+  return (
+    <div className="screen-stack">
+      <header className="page-heading page-heading--dashboard">
+        <div>
+          <div className="eyebrow">{todayLabel} <span className="eyebrow-divider">/</span> YOUR SAFETY SPACE</div>
+          <h1>{greeting}, Asha <span className="wave">✦</span></h1>
+          <p>Take a breath. You’re in control of your safety plan.</p>
+        </div>
+        <div className="heading-side-note"><span className="status-pulse" /> On-device prototype</div>
+      </header>
+
+      <section aria-label="Emergency SOS" className="sos-hero">
+        <div className="sos-hero-orb sos-hero-orb--one" />
+        <div className="sos-hero-orb sos-hero-orb--two" />
+        <div className="sos-copy">
+          <span className="sos-kicker"><span className="sos-kicker-dot" /> YOUR PERSONAL SAFETY PLAN</span>
+          <h2>Help is one tap<br />away.</h2>
+          <p>Create a local emergency record. It will not place a call or notify anyone.</p>
+          <span className="demo-pill demo-pill--on-dark">ON THIS DEVICE · NO NOTIFICATIONS</span>
+        </div>
+        <div className="sos-control-wrap">
+          <button
+            aria-label={activeAlert ? "SOS alert is already active" : "Activate SOS"}
+            className={`sos-button ${activeAlert ? "sos-button--active" : ""}`}
+            disabled={Boolean(activeAlert)}
+            onClick={() => setConfirmActivation(true)}
+            type="button"
+          >
+            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : "ACTIVATE"}</small></span>
+          </button>
+          <span className="sos-ring sos-ring--one" />
+          <span className="sos-ring sos-ring--two" />
+          <span className="sos-caption"><span className="sos-caption-dot" /> {activeAlert ? "Local record active" : "Confirmation required"}</span>
+        </div>
+      </section>
+
+      {activeAlert && (
+        <ActiveAlertPanel
+          alert={activeAlert}
+          isRequestingLocation={isRequestingLocation}
+          onCancel={onCancel}
+          onRequestLocation={onRequestLocation}
+          onResolve={onResolve}
+        />
+      )}
+
+      <section aria-label="Safety overview" className="overview-grid">
+        <article className="surface-card safety-card">
+          <div className="card-title-row">
+            <div className="card-icon card-icon--mint"><ShieldCheck size={19} /></div>
+            <span className="card-overline">LOCAL SOS STATUS</span>
+            <span className="demo-tag">ON DEVICE</span>
+          </div>
+          <div className={`safety-status ${activeAlert ? "safety-status--active" : ""}`}><span className="safety-status-dot" />{activeAlert ? "Emergency active" : "No active SOS"}</div>
+          <p className="card-subtext">No live monitoring or contact delivery</p>
+          <div className="safety-footer safety-footer--spaced"><span>Saved alert records</span><strong>{alerts.length}</strong></div>
+          <div className="safety-footer"><span>Current location</span><strong>{locationAvailability}</strong></div>
+        </article>
+        <article className="surface-card stat-card">
+          <div className="card-title-row">
+            <div className="card-icon card-icon--lavender"><UsersRound size={19} /></div>
+            <span className="card-overline">TRUSTED CIRCLE</span>
+            <button aria-label="View trusted contacts" className="text-icon-button" onClick={() => onNavigate("Trusted contacts")} type="button"><ArrowUpRight size={17} /></button>
+          </div>
+          <div className="stat-value">{contacts.length}<span> people</span></div>
+          <p className="card-subtext">{selectedContacts.length} selected for future alerts</p>
+          <div className="avatar-stack">
+            {selectedContacts.slice(0, 3).map((contact) => <Avatar key={contact.id} name={contact.name} small />)}
+            {selectedContacts.length === 0 && <span className="avatar avatar--more">0</span>}
+            <span className="avatar-stack-label">{selectedContacts.length === 0 ? "No recipients selected" : "Alert recipients · not notified"}</span>
+          </div>
+        </article>
+        <article className="surface-card stat-card activity-stat">
+          <div className="card-title-row">
+            <div className="card-icon card-icon--peach"><Clock3 size={19} /></div>
+            <span className="card-overline">RECENT ACTIVITY</span>
+            <button aria-label="View alert history" className="text-icon-button" onClick={() => onNavigate("Alert history")} type="button"><ArrowUpRight size={17} /></button>
+          </div>
+          <div className="stat-value">{alerts.length === 0 ? "No alert records" : `${alerts.length} local ${alerts.length === 1 ? "record" : "records"}`}</div>
+          <p className="card-subtext">Saved on this device only</p>
+          <div className="activity-mini"><span className="activity-mini-icon"><Clock3 size={14} /></span><span>{activeAlert ? "An SOS record is currently active" : "No emergency is active"}</span></div>
+        </article>
+      </section>
+
+      <section className="dashboard-lower-grid">
+        <article className="surface-card contacts-preview">
+          <div className="section-title-row">
+            <div><span className="card-overline">YOUR PEOPLE</span><h2>Trusted circle</h2></div>
+            <button className="subtle-link" onClick={() => onNavigate("Trusted contacts")} type="button">Manage contacts <ArrowRight size={15} /></button>
+          </div>
+          <div className="contact-preview-list">
+            {selectedContacts.slice(0, 2).map((contact) => (
+              <div className="contact-preview" key={contact.id}>
+                <Avatar name={contact.name} />
+                <div className="contact-preview-copy"><strong>{contact.name}</strong><span>{contact.relationship} <i /> {contact.isSample ? "Sample contact" : contact.phone}</span></div>
+                <span className="selected-for-alerts-badge"><Check size={12} /> Selected</span>
+              </div>
+            ))}
+            {selectedContacts.length === 0 && <p className="selected-contacts-empty">No contacts selected for future alerts. Choose them in Trusted contacts.</p>}
+          </div>
+          <div className="demo-note"><span className="demo-note-star">✳</span> Selected recipients are saved locally; no messages or notifications are sent.</div>
+        </article>
+
+        <article className="surface-card activity-card">
+          <div className="section-title-row">
+            <div><span className="card-overline">ON-DEVICE EVENT LOG</span><h2>Recent activity</h2></div>
+            <button aria-label="Open full alert history" className="text-icon-button" onClick={() => onNavigate("Alert history")} type="button"><ArrowUpRight size={18} /></button>
+          </div>
+          {recentEvents.length > 0 ? (
+            <EventTimeline events={recentEvents.map(({ event }) => event)} />
+          ) : (
+            <p className="no-events-copy">SOS and location events will appear here after you initiate them.</p>
+          )}
+          {recentAlerts.length > 0 && (
+            <div aria-label="Recent alert history" className="dashboard-recent-alerts" role="region">
+              {recentAlerts.map((alert) => (
+                <div className="dashboard-recent-alert" key={alert.id}>
+                  <div><strong>{alert.id}</strong><time dateTime={alert.activatedAt}>{formatTimestamp(alert.activatedAt)}</time></div>
+                  <span className={`status-badge status-badge--${alert.status.toLowerCase()}`}>{alert.status}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="activity-card-footer"><span>Stored locally · no contact notifications</span></div>
+        </article>
+      </section>
+
+      <section aria-label="Quick actions" className="quick-actions-row">
+        <div className="quick-actions-label"><span className="card-overline">QUICK ACTIONS</span><span>Plan ahead, feel prepared.</span></div>
+        <button className="quick-action" onClick={() => onNavigate("Emergency actions")} type="button"><span className="quick-action-icon quick-action-icon--red"><Phone size={17} /></span><span>Emergency numbers</span><ArrowRight size={15} /></button>
+        <button className="quick-action" onClick={() => onNavigate("Trusted contacts")} type="button"><span className="quick-action-icon quick-action-icon--violet"><UsersRound size={17} /></span><span>Update your circle</span><ArrowRight size={15} /></button>
+      </section>
+
+      {confirmActivation && (
+        <Modal onClose={() => setConfirmActivation(false)} title="Activate local SOS?" eyebrow="CONFIRM EMERGENCY RECORD">
+          <div className="sos-confirmation-note"><Siren size={20} /><span>This creates an active record on this device only.</span></div>
+          <p className="modal-body-copy">It will not place an emergency call or send SMS, WhatsApp, or notifications to your contacts. You can request browser location separately after activation.</p>
+          <div className="modal-actions">
+            <button className="secondary-button" onClick={() => setConfirmActivation(false)} type="button">Go back</button>
+            <button className="danger-button" onClick={() => { onActivate(); setConfirmActivation(false); }} type="button">Confirm SOS</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

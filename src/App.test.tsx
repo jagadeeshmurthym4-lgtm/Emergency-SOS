@@ -1,0 +1,556 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+import { transitionAlertStatus } from "./services/alerts";
+import type { AlertRecord } from "./types";
+
+const getCurrentPosition = vi.fn<Geolocation["getCurrentPosition"]>();
+
+function installGeolocation() {
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition },
+  });
+}
+
+async function activateSos(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Activate SOS" }));
+  const confirmation = within(screen.getByRole("dialog"));
+  expect(confirmation.getByText(/device only/i)).toBeInTheDocument();
+  await user.click(confirmation.getByRole("button", { name: "Confirm SOS" }));
+}
+
+async function openContacts(user: ReturnType<typeof userEvent.setup>) {
+  const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+  await user.click(mainNavigation.getByRole("button", { name: "Trusted contacts" }));
+}
+
+async function addContact(
+  user: ReturnType<typeof userEvent.setup>,
+  name = "Sam Taylor",
+  phone = "+91 90000 12345",
+) {
+  await user.click(screen.getByRole("button", { name: "Add contact" }));
+  await user.type(screen.getByLabelText("Full name"), name);
+  await user.type(screen.getByLabelText("Relationship"), "Friend");
+  await user.type(screen.getByLabelText("Indian mobile number"), phone);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add contact" }));
+}
+
+function successfulPosition(latitude = 37.7749, longitude = -122.4194, accuracy = 17.2): GeolocationPosition {
+  return {
+    coords: {
+      latitude,
+      longitude,
+      accuracy,
+      altitude: null,
+      altitudeAccuracy: null,
+      heading: null,
+      speed: null,
+      toJSON: () => ({ latitude, longitude, accuracy }),
+    },
+    timestamp: Date.now(),
+    toJSON: () => ({ timestamp: Date.now() }),
+  };
+}
+
+describe("Emergency SOS UI", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    getCurrentPosition.mockReset();
+    installGeolocation();
+  });
+
+  it("navigates between the requested screens and marks the active destination", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole("heading", { name: /good (morning|afternoon|evening), asha/i })).toBeInTheDocument();
+
+    const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    await user.click(mainNavigation.getByRole("button", { name: "Trusted contacts" }));
+    expect(screen.getByRole("heading", { name: "Trusted contacts" })).toBeInTheDocument();
+    expect(mainNavigation.getByRole("button", { name: "Trusted contacts" })).toHaveAttribute("aria-current", "page");
+
+    await user.click(mainNavigation.getByRole("button", { name: "Alert history" }));
+    expect(screen.getByRole("heading", { name: "Alert history" })).toBeInTheDocument();
+    await user.click(mainNavigation.getByRole("button", { name: "Emergency actions" }));
+    expect(screen.getByRole("heading", { name: "Emergency actions" })).toBeInTheDocument();
+    await user.click(mainNavigation.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+  });
+
+  it("supports the mobile navigation and settings controls", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const mobileNavigation = within(screen.getByRole("navigation", { name: "Mobile navigation", hidden: true }));
+    await user.click(mobileNavigation.getByRole("button", { name: "Actions", hidden: true }));
+    expect(mobileNavigation.getByRole("button", { name: "Actions", hidden: true })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { name: "Emergency actions" })).toBeInTheDocument();
+
+    await user.click(mobileNavigation.getByRole("button", { name: "Settings", hidden: true }));
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    const checkIn = screen.getByRole("checkbox", { name: "Safety check-in reminders" });
+    await user.click(checkIn);
+    expect(checkIn).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Edit profile" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Profile editing is not connected");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Understood" }));
+    await user.click(screen.getByRole("button", { name: "Learn more" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Location is requested only from the active SOS screen");
+  });
+
+  it("does not activate SOS until the user confirms", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "Activate SOS" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Activate local SOS?");
+    expect(screen.getByRole("dialog")).toHaveTextContent("will not place an emergency call");
+    expect(localStorage.getItem("emergency-sos.alerts.v1")).toBeNull();
+
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Go back" }));
+    expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+  });
+
+  it("traps keyboard focus in dialogs and restores it when closed", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const trigger = screen.getByRole("button", { name: "Activate SOS" });
+    await user.click(trigger);
+    const dialog = screen.getByRole("dialog");
+    const focusable = dialog.querySelectorAll<HTMLElement>("button, a[href]");
+
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(focusable[focusable.length - 1]);
+    await user.tab();
+    expect(document.activeElement).toBe(focusable[0]);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("activates a timestamped unique local alert only after confirmation", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await activateSos(user);
+
+    const activeEmergency = within(screen.getByRole("region", { name: "Active emergency" }));
+    expect(activeEmergency.getByText("ACTIVE")).toBeInTheDocument();
+    expect(activeEmergency.getByText("SOS initiated")).toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
+    const alert = stored.alerts[0];
+    expect(alert.status).toBe("ACTIVE");
+    expect(alert.id).toMatch(/^sos-/);
+    expect(Number.isNaN(Date.parse(alert.activatedAt))).toBe(false);
+    expect(alert.events[0].timestamp).toBe(alert.activatedAt);
+    expect(alert.events[0].type).toBe("sos_initiated");
+    expect(screen.getByText(/This local SOS record has not placed a call/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Recent alert history" })).toHaveTextContent("ACTIVE");
+  });
+
+  it("requires confirmation to cancel and records the actual cancellation event", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+
+    await user.click(screen.getByRole("button", { name: "Cancel active alert" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Cancel this local alert?");
+    expect(screen.getByRole("region", { name: "Active emergency" })).toHaveTextContent("ACTIVE");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
+
+    expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+    expect(screen.getByText("Alert cancelled")).toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
+    expect(stored.alerts[0].status).toBe("CANCELLED");
+    expect(stored.alerts[0].events.at(-1).type).toBe("alert_cancelled");
+    expect(Number.isNaN(Date.parse(stored.alerts[0].events.at(-1).timestamp))).toBe(false);
+  });
+
+  it("requires confirmation to resolve and persists the resolved status and timestamp", async () => {
+    const user = userEvent.setup();
+    const view = render(<App />);
+    await activateSos(user);
+
+    await user.click(screen.getByRole("button", { name: "Mark resolved" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Resolve this local alert?");
+    expect(screen.getByRole("region", { name: "Active emergency" })).toHaveTextContent("ACTIVE");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm resolved" }));
+
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
+    const alertId = stored.alerts[0].id;
+    expect(stored.alerts[0].status).toBe("RESOLVED");
+    expect(stored.alerts[0].events.at(-1).type).toBe("alert_resolved");
+    expect(Number.isNaN(Date.parse(stored.alerts[0].events.at(-1).timestamp))).toBe(false);
+    view.unmount();
+    render(<App />);
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Alert history" }));
+    expect(screen.getByText("RESOLVED")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `View details for alert ${alertId}` }));
+    expect(within(screen.getByRole("dialog")).getByText("Alert resolved")).toBeInTheDocument();
+  });
+
+  it("rejects terminal and mismatched alert status transitions", () => {
+    const timestamp = new Date().toISOString();
+    const cancelledAlert: AlertRecord = {
+      id: "sos-cancelled",
+      activatedAt: timestamp,
+      status: "CANCELLED",
+      location: null,
+      locationState: "idle",
+      locationError: null,
+      events: [],
+    };
+    const resolvedEvent = {
+      id: "event-resolved",
+      type: "alert_resolved" as const,
+      timestamp,
+      message: "Resolved",
+    };
+    const cancelledEvent = {
+      ...resolvedEvent,
+      id: "event-cancelled",
+      type: "alert_cancelled" as const,
+    };
+
+    expect(transitionAlertStatus(cancelledAlert, "RESOLVED", resolvedEvent)).toBe(cancelledAlert);
+    expect(transitionAlertStatus({ ...cancelledAlert, status: "ACTIVE" }, "RESOLVED", cancelledEvent)).toEqual({
+      ...cancelledAlert,
+      status: "ACTIVE",
+    });
+  });
+
+  it("prevents duplicate SOS activation while an alert is active", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+
+    const sosButton = screen.getByRole("button", { name: "SOS alert is already active" });
+    expect(sosButton).toBeDisabled();
+    expect(JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts.filter((alert: { status: string }) => alert.status === "ACTIVE")).toHaveLength(1);
+  });
+
+  it("reports localStorage write failures without crashing the active SOS flow", async () => {
+    const user = userEvent.setup();
+    const originalSetItem = Storage.prototype.setItem;
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation((key, value) => {
+      if (key === "emergency-sos.alerts.v1") throw new DOMException("Quota exceeded", "QuotaExceededError");
+      originalSetItem.call(localStorage, key, value);
+    });
+    render(<App />);
+    await activateSos(user);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Alert history could not be saved on this device.");
+    expect(screen.getByRole("region", { name: "Active emergency" })).toHaveTextContent("ACTIVE");
+    setItem.mockRestore();
+  });
+
+  it("generates a different alert ID for each confirmed activation", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+    const firstId = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts[0].id;
+
+    await user.click(screen.getByRole("button", { name: "Cancel active alert" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
+    await activateSos(user);
+
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
+    expect(stored.alerts[1].id).not.toBe(firstId);
+  });
+
+  it("requests and stores real browser coordinates only after the user asks", async () => {
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition()));
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Get current location" }));
+
+    expect(getCurrentPosition).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.any(Function),
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
+    );
+    expect(screen.getByText("37.77490")).toBeInTheDocument();
+    expect(screen.getByText("-122.41940")).toBeInTheDocument();
+    expect(screen.getByText("±17 m")).toBeInTheDocument();
+    expect(screen.getByText("Available")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /open in google maps/i })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/search/?api=1&query=37.7749%2C-122.4194",
+    );
+    const activeEmergency = within(screen.getByRole("region", { name: "Active emergency" }));
+    expect(activeEmergency.getByText("Location permission requested")).toBeInTheDocument();
+    expect(activeEmergency.getByText("Location captured")).toBeInTheDocument();
+  });
+
+  it("shows a clear denied-permission state without inventing coordinates", async () => {
+    getCurrentPosition.mockImplementation((_success, error) => {
+      error?.({ code: 1, message: "Permission denied" } as GeolocationPositionError);
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+    await user.click(screen.getByRole("button", { name: "Get current location" }));
+
+    const currentLocation = within(screen.getByRole("region", { name: "Current location" }));
+    expect(currentLocation.getByText(/Location permission was denied/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Active emergency" })).getByText("Location unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("Latitude")).not.toBeInTheDocument();
+  });
+
+  it("reports a location timeout as an error state", async () => {
+    getCurrentPosition.mockImplementation((_success, error) => {
+      error?.({ code: 3, message: "Timed out" } as GeolocationPositionError);
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+    await user.click(screen.getByRole("button", { name: "Get current location" }));
+
+    expect(within(screen.getByRole("region", { name: "Current location" })).getByText(/Location lookup timed out/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Active emergency" })).getByText("Location unavailable")).toBeInTheDocument();
+  });
+
+  it("handles browsers without geolocation and does not create coordinates", async () => {
+    Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+    await user.click(screen.getByRole("button", { name: "Get current location" }));
+
+    expect(within(screen.getByRole("region", { name: "Current location" })).getByText(/does not support location access/)).toBeInTheDocument();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(screen.queryByText("Latitude")).not.toBeInTheDocument();
+  });
+
+  it("restores active alerts and their timeline from local storage after remount", async () => {
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition()));
+    const user = userEvent.setup();
+    const view = render(<App />);
+    await activateSos(user);
+    await user.click(screen.getByRole("button", { name: "Get current location" }));
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
+    const alertId = stored.alerts[0].id;
+    view.unmount();
+
+    render(<App />);
+
+    const activeEmergency = within(screen.getByRole("region", { name: "Active emergency" }));
+    expect(activeEmergency.getByText(alertId)).toBeInTheDocument();
+    expect(activeEmergency.getByText("ACTIVE")).toBeInTheDocument();
+    expect(activeEmergency.getByText("SOS initiated")).toBeInTheDocument();
+    expect(activeEmergency.getByText("Location captured")).toBeInTheDocument();
+    expect(activeEmergency.getByText("37.77490")).toBeInTheDocument();
+  });
+
+  it("ignores malformed saved data and reports the storage issue", () => {
+    localStorage.setItem("emergency-sos.alerts.v1", JSON.stringify({ version: 1, alerts: [{ id: "invalid" }] }));
+
+    render(<App />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Saved alert history was invalid and has been ignored.");
+    expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+  });
+
+  it("rejects stored coordinates outside valid latitude and longitude ranges", () => {
+    const timestamp = new Date().toISOString();
+    localStorage.setItem("emergency-sos.alerts.v1", JSON.stringify({
+      version: 1,
+      alerts: [{
+        id: "sos-invalid-location",
+        activatedAt: timestamp,
+        status: "ACTIVE",
+        location: { latitude: 120, longitude: 25, accuracy: 10, capturedAt: timestamp },
+        locationState: "captured",
+        locationError: null,
+        events: [{ id: "event-1", type: "sos_initiated", timestamp, message: "Invalid stored record" }],
+      }],
+    }));
+
+    render(<App />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Saved alert history was invalid and has been ignored.");
+    expect(screen.queryByText("sos-invalid-location")).not.toBeInTheDocument();
+  });
+
+  it("adds a contact and stores the normalized Indian phone number", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openContacts(user);
+    await addContact(user);
+
+    expect(screen.getByText("Sam Taylor")).toBeInTheDocument();
+    expect(screen.getByText("+91 90000 12345")).toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.contacts.v1") ?? "null");
+    expect(stored.contacts.some((contact: { name: string }) => contact.name === "Sam Taylor")).toBe(true);
+    expect(localStorage.getItem("emergency-sos.alerts.v1")).toBeNull();
+  });
+
+  it("edits contacts and allows emergency contact marking", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openContacts(user);
+    await user.click(screen.getByRole("button", { name: "Edit Riya Sharma" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.clear(screen.getByLabelText("Full name"));
+    await user.type(screen.getByLabelText("Full name"), "Riya Kapoor");
+    await user.clear(screen.getByLabelText("Indian mobile number"));
+    await user.type(screen.getByLabelText("Indian mobile number"), "9123456789");
+    await user.click(screen.getByLabelText("Mark as an emergency contact"));
+    await user.click(dialog.getByRole("button", { name: "Save changes" }));
+
+    expect(screen.getByText("Riya Kapoor")).toBeInTheDocument();
+    expect(screen.getByText("+91 91234 56789")).toBeInTheDocument();
+    expect(screen.getByText("Emergency contact")).toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.contacts.v1") ?? "null");
+    expect(stored.contacts.find((contact: { name: string }) => contact.name === "Riya Kapoor").isEmergencyContact).toBe(true);
+  });
+
+  it("rejects invalid Indian numbers and duplicate normalized phone numbers", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openContacts(user);
+    await user.click(screen.getByRole("button", { name: "Add contact" }));
+    await user.type(screen.getByLabelText("Full name"), "Sam Taylor");
+    const phoneInput = screen.getByLabelText("Indian mobile number");
+    await user.type(phoneInput, "1234567890");
+    const dialog = within(screen.getByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "Add contact" }));
+    expect(dialog.getByRole("alert")).toHaveTextContent(/valid Indian mobile number/i);
+
+    await user.clear(phoneInput);
+    await user.type(phoneInput, "9876543210");
+    await user.click(dialog.getByRole("button", { name: "Add contact" }));
+    expect(dialog.getByRole("alert")).toHaveTextContent("That phone number is already saved to another contact.");
+    expect(screen.queryByText("Sam Taylor")).not.toBeInTheDocument();
+  });
+
+  it("selects alert recipients, shows them on the dashboard, and restores selection after remount", async () => {
+    const user = userEvent.setup();
+    const view = render(<App />);
+    await openContacts(user);
+    const selection = screen.getByRole("checkbox", { name: "Select Riya Sharma for future emergency alerts" });
+    await user.click(selection);
+    expect(selection).toBeChecked();
+
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.contacts.v1") ?? "null");
+    expect(stored.contacts.find((contact: { name: string }) => contact.name === "Riya Sharma").selectedForAlerts).toBe(true);
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Overview" }));
+    expect(screen.getByText("Riya Sharma")).toBeInTheDocument();
+    expect(screen.getByText("Alert recipients · not notified")).toBeInTheDocument();
+
+    view.unmount();
+    render(<App />);
+    expect(screen.getByText("Riya Sharma")).toBeInTheDocument();
+    expect(screen.getByText("Alert recipients · not notified")).toBeInTheDocument();
+  });
+
+  it("deletes a contact only after confirmation and preserves alert history", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+    await openContacts(user);
+    await user.click(screen.getByRole("checkbox", { name: "Select Riya Sharma for future emergency alerts" }));
+    await user.click(screen.getByRole("button", { name: "Delete Riya Sharma" }));
+    const confirmation = within(screen.getByRole("dialog"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Existing SOS records and alert history will remain unchanged.");
+    await user.click(confirmation.getByRole("button", { name: "Remove contact" }));
+
+    expect(screen.queryByText("Riya Sharma")).not.toBeInTheDocument();
+    const storedContacts = JSON.parse(localStorage.getItem("emergency-sos.contacts.v1") ?? "null");
+    expect(storedContacts.contacts.some((contact: { name: string }) => contact.name === "Riya Sharma")).toBe(false);
+    const storedAlerts = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
+    expect(storedAlerts.alerts).toHaveLength(1);
+    expect(storedAlerts.alerts[0].status).toBe("ACTIVE");
+  });
+
+  it("shows a real alert history record and its timeline details", async () => {
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition()));
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+    await user.click(screen.getByRole("button", { name: "Get current location" }));
+    await user.click(screen.getByRole("button", { name: "Cancel active alert" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
+    const alertId = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts[0].id;
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Alert history" }));
+
+    expect(screen.getByText(`Local record · ${alertId}`)).toBeInTheDocument();
+    expect(screen.getByText("CANCELLED")).toBeInTheDocument();
+    expect(screen.getByText("37.77490, -122.41940")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `View details for alert ${alertId}` }));
+
+    const details = within(screen.getByRole("dialog"));
+    expect(details.getByText(alertId)).toBeInTheDocument();
+    expect(within(details.getByRole("list", { name: "Emergency timeline" })).getByText("SOS initiated")).toBeInTheDocument();
+    expect(within(details.getByRole("list", { name: "Emergency timeline" })).getByText("Location permission requested")).toBeInTheDocument();
+    expect(within(details.getByRole("list", { name: "Emergency timeline" })).getByText("Location captured")).toBeInTheDocument();
+    expect(within(details.getByRole("list", { name: "Emergency timeline" })).getByText("Alert cancelled")).toBeInTheDocument();
+    expect(details.getByRole("link", { name: /open in google maps/i })).toBeInTheDocument();
+    expect(details.getByText(/SOS, location and status updates are not delivered/)).toBeInTheDocument();
+    const timelineLabels = within(details.getByRole("list", { name: "Emergency timeline" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent ?? "");
+    expect(timelineLabels.findIndex((label) => label.includes("SOS initiated"))).toBeLessThan(
+      timelineLabels.findIndex((label) => label.includes("Location permission requested")),
+    );
+    expect(timelineLabels.findIndex((label) => label.includes("Location permission requested"))).toBeLessThan(
+      timelineLabels.findIndex((label) => label.includes("Location captured")),
+    );
+    expect(timelineLabels.findIndex((label) => label.includes("Location captured"))).toBeLessThan(
+      timelineLabels.findIndex((label) => label.includes("Alert cancelled")),
+    );
+  });
+
+  it("confirms all India emergency call shortcuts before exposing tel links", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Emergency actions" }));
+
+    for (const [service, number] of [["Police", "112"], ["Ambulance", "112"], ["Fire", "112"], ["Women Helpline", "181"], ["Child Helpline", "1098"]]) {
+      const callButton = screen.getByRole("button", { name: `Call ${service} ${number}` });
+      expect(screen.queryByRole("link", { name: "Open calling interface" })).not.toBeInTheDocument();
+      await user.click(callButton);
+      expect(screen.getByRole("dialog")).toHaveTextContent(`Call ${service}?`);
+      expect(screen.getByRole("dialog")).toHaveTextContent("Availability depends on your network and region.");
+      expect(screen.getByRole("link", { name: "Open calling interface" })).toHaveAttribute("href", `tel:${number}`);
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Not now" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    }
+  });
+
+  it("ignores malformed contact data without overwriting it or altering alert history", () => {
+    const malformedContacts = JSON.stringify({
+      version: 1,
+      contacts: [
+        { id: "duplicate", name: "Sam Taylor", relationship: "Friend", phone: "+91 98765 43210", isEmergencyContact: false, selectedForAlerts: false, isSample: false },
+        { id: "duplicate", name: "Lee Taylor", relationship: "Friend", phone: "+91 87654 32109", isEmergencyContact: false, selectedForAlerts: false, isSample: false },
+      ],
+    });
+    const existingAlerts = JSON.stringify({ version: 1, alerts: [] });
+    localStorage.setItem("emergency-sos.contacts.v1", malformedContacts);
+    localStorage.setItem("emergency-sos.alerts.v1", existingAlerts);
+
+    render(<App />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Saved contacts were invalid and have been ignored.");
+    expect(localStorage.getItem("emergency-sos.contacts.v1")).toBe(malformedContacts);
+    expect(localStorage.getItem("emergency-sos.alerts.v1")).toBe(existingAlerts);
+  });
+
+  it("shows the contacts empty state when no contact records are saved", async () => {
+    localStorage.setItem("emergency-sos.contacts.v1", JSON.stringify({ version: 1, contacts: [] }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openContacts(user);
+
+    expect(screen.getByRole("heading", { name: "Your circle starts here" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add your first contact" })).toBeInTheDocument();
+  });
+});

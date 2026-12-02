@@ -662,3 +662,77 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
     transition-duration: .01ms !important;
   }
 }
+
+.public-sms-contacts { padding: 20px 21px; }
+.public-sms-contacts > .section-title-row { margin-bottom: 8px; }
+.public-sms-session { display: grid; justify-items: start; gap: 10px; padding: 13px; border: 1px solid #e8edf3; border-radius: 9px; background: #fbfcfe; }
+.public-sms-session > p, .public-sos-session > p { margin: 0; color: #59687b; font-size: 10px; line-height: 1.6; }
+.public-recipient-list { display: grid; gap: 8px; margin: 13px 0; }
+.public-recipient-row { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #e8edf3; border-radius: 8px; background: #fcfdff; }
+.public-recipient-row > div { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.public-recipient-row strong { color: #334157; font-size: 10px; overflow-wrap: anywhere; }
+.public-recipient-row > div > span { color: #657388; font-size: 9px; }
+.status-badge--pending { color: #866438; background: #fbf4e8; }
+.public-sms-enroll-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid #edf0f3; }
+.public-sms-enroll-form label { display: grid; gap: 6px; color: #59687b; font-size: 9px; font-weight: 600; }
+.public-sms-enroll-form input { width: 100%; height: 37px; padding: 9px 10px; border: 1px solid #e3e8ee; border-radius: 7px; color: #344156; background: #fff; font: 10px "DM Sans", sans-serif; }
+.public-sms-enroll-form button { grid-column: 1 / -1; justify-self: start; }
+.public-sms-contacts .test-sms-note { border-top: 1px solid #edf0f3; padding-top: 10px; }
+.public-sms-history { padding: 20px 21px; }
+.public-sms-history > .section-title-row { margin-bottom: 8px; }
+.public-sms-alert-list { display: grid; gap: 10px; margin-top: 12px; }
+.public-sms-history-alert { padding: 11px; border: 1px solid #e8edf3; border-radius: 8px; background: #fcfdff; }
+.public-sms-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 9px; }
+.public-sms-history-heading strong { color: #344156; font-size: 9px; overflow-wrap: anywhere; }
+.public-sms-history-heading time { color: #69778a; font-size: 8px; }
+.public-sms-history-alert > p { margin: 6px 0; color: #657388; font-size: 8px; }
+.public-sms-history-alert ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.public-sms-history-alert li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid #edf0f3; font-size: 8px; }
+.public-sms-history-alert li > span { color: #59687b; }
+.public-sms-history .test-sms-note { border-top: 1px solid #edf0f3; padding-top: 10px; }
+.turnstile-challenge { min-height: 72px; display: grid; gap: 3px; align-content: start; }
+.turnstile-challenge > div { min-height: 65px; }
+.turnstile-status { margin: 0; color: #657388; font-size: 8px; line-height: 1.4; }
+.public-sos-alert { display: grid; gap: 10px; margin: 14px 0; padding: 14px; border: 1px solid #e8e7f2; border-radius: 10px; background: linear-gradient(145deg, #fff, #fbfaff); }
+.public-sos-alert-heading { display: flex; align-items: center; gap: 9px; }
+.public-sos-alert-heading .card-overline { color: #797497; }
+.public-sos-alert-heading h3 { margin: 3px 0 0; color: #344156; font: 700 12px "Manrope", sans-serif; }
+.public-sos-alert-copy, .public-sos-no-recipients p { margin: 0; color: #647286; font-size: 9px; line-height: 1.55; }
+.public-sos-session { display: grid; justify-items: start; gap: 9px; padding: 10px; border: 1px solid #e8edf3; border-radius: 8px; background: #fff; }
+.public-sos-review-button { justify-self: start; }
+.public-sos-no-recipients { display: grid; justify-items: start; gap: 5px; }
+.public-sos-result { padding: 11px; border: 1px solid #dcece4; border-radius: 8px; color: #375748; background: #f7fbf8; }
+.public-sos-result > strong { font-size: 10px; }
+.public-sos-result > p { margin: 5px 0; font-size: 9px; line-height: 1.5; }
+.public-sos-result ul { display: grid; gap: 7px; margin: 9px 0; padding: 0; list-style: none; }
+.public-sos-result li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding-top: 7px; border-top: 1px solid #e4eee8; font-size: 8px; }
+.public-sos-result li > span { color: #59687b; }
+.public-sos-result li > small { grid-column: 1 / -1; color: #806b4b; }
+.public-sos-message-status { color: #8d3437; font-size: 8px; }
+.public-sos-message-status--accepted,
+.public-sos-message-status--delivered { color: #37765d; }
+.public-sos-message-status--sending,
+.public-sos-message-status--uncertain { color: #8a6418; }
+.public-sos-result > .public-sos-result-note { color: #6d7f72; font-size: 8px; }
+.public-sos-location-consent, .public-sos-confirm-checkbox { display: flex; align-items: flex-start; gap: 8px; margin: 11px 0; color: #536174; font-size: 9px; line-height: 1.5; }
+.public-sos-location-consent input, .public-sos-confirm-checkbox input { width: 15px; height: 15px; flex: 0 0 auto; margin: 1px 0 0; accent-color: #b52730; }
+.public-sos-location-consent span { display: flex; align-items: flex-start; gap: 5px; }
+.public-sos-location-consent svg { flex: 0 0 auto; }
+.public-sos-confirm-checkbox { padding-top: 10px; border-top: 1px solid #edf0f3; font-weight: 600; }
+.public-sos-location-empty { display: grid; justify-items: start; gap: 7px; margin: 10px 0; padding: 10px; border-radius: 8px; background: #f8f9fb; }
+.public-sos-location-empty p { margin: 0; color: #657388; font-size: 9px; }
+.modal-actions--stack { flex-wrap: wrap; }
+
+@media (max-width: 520px) {
+  .public-sms-contacts { padding: 16px; }
+  .public-sms-enroll-form { grid-template-columns: 1fr; }
+  .public-sms-enroll-form button { grid-column: auto; }
+  .public-recipient-row { gap: 7px; padding: 8px; }
+  .public-recipient-row > .status-badge { font-size: 7px; }
+  .public-sos-alert { padding: 11px; }
+  .public-sos-result li { grid-template-columns: 1fr; }
+  .public-sos-result li > small { grid-column: auto; }
+  .public-sms-history { padding: 16px; }
+  .public-sms-history-alert li { align-items: flex-start; flex-direction: column; }
+  .modal-actions--stack { align-items: stretch; flex-direction: column-reverse; }
+}

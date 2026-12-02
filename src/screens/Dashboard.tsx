@@ -82,7 +82,7 @@ export function Dashboard({
           <span className="sos-kicker"><span className="sos-kicker-dot" /> YOUR PERSONAL SAFETY PLAN</span>
           <h2>Help is one tap<br />away.</h2>
           <p>Create a local emergency record. It will not place a call or notify anyone.</p>
-          <span className="demo-pill demo-pill--on-dark">ON THIS DEVICE · NO NOTIFICATIONS</span>
+          <span className="demo-pill demo-pill--on-dark">LOCAL RECORD · SMS IS SEPARATE</span>
         </div>
         <div className="sos-control-wrap">
           <button
@@ -105,6 +105,7 @@ export function Dashboard({
           alert={activeAlert}
           isRequestingLocation={isRequestingLocation}
           onCancel={onCancel}
+          onNavigateToContacts={() => onNavigate("Trusted contacts")}
           onRequestLocation={onRequestLocation}
           onResolve={onResolve}
         />
@@ -129,7 +130,7 @@ export function Dashboard({
             <button aria-label="View trusted contacts" className="text-icon-button" onClick={() => onNavigate("Trusted contacts")} type="button"><ArrowUpRight size={17} /></button>
           </div>
           <div className="stat-value">{contacts.length}<span> people</span></div>
-          <p className="card-subtext">{selectedContacts.length} selected for future alerts</p>
+          <p className="card-subtext">{selectedContacts.length} local-only contact selections</p>
           <div className="avatar-stack">
             {selectedContacts.slice(0, 3).map((contact) => <Avatar key={contact.id} name={contact.name} small />)}
             {selectedContacts.length === 0 && <span className="avatar avatar--more">0</span>}
@@ -164,7 +165,7 @@ export function Dashboard({
             ))}
             {selectedContacts.length === 0 && <p className="selected-contacts-empty">No contacts selected for future alerts. Choose them in Trusted contacts.</p>}
           </div>
-          <div className="demo-note"><span className="demo-note-star">✳</span> Selected recipients are saved locally; no messages or notifications are sent.</div>
+          <div className="demo-note"><span className="demo-note-star">✳</span> This device-only contact selection never authorizes or sends SMS.</div>
         </article>
 
         <article className="surface-card activity-card">

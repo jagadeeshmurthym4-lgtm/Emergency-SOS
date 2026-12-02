@@ -178,19 +178,19 @@ export default function App() {
           <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{activeScreen}</strong></div>
           <div className="topbar-actions">
             <span className="preview-label"><span /> UI PREVIEW</span>
-            <button aria-label="About this demo" className="topbar-help" onClick={() => showNotice("About this preview", "SOS records and captured locations are stored only in this browser on this device. Location is requested only after you press Get current location. The SOS flow does not place calls or deliver SMS, WhatsApp, or contact notifications. Emergency Actions offers confirmed tel links; you must place any call yourself. Opening the Google Maps link shares those coordinates with Google.")} type="button"><CircleHelp size={17} /><span>About</span></button>
-            <button aria-label="Demo notifications" className="topbar-notification" onClick={() => showNotice("No notifications", "No SMS, WhatsApp, or contact notifications are sent by this prototype.")} type="button"><Bell size={18} /><span className="notification-dot" /></button>
+            <button aria-label="About this demo" className="topbar-help" onClick={() => showNotice("About this preview", "Local SOS records stay in this browser and activation does not contact anyone. Location is requested only after you choose Get current location. Public SMS is disabled unless explicitly enabled on the production server. If enabled, a separate confirmation is required for server-stored contacts; the one-time sender attestation does not verify recipient permission. Coordinates are off by default. Twilio acceptance does not confirm delivery. Emergency Actions offers confirmed tel links; you must place any call yourself.")} type="button"><CircleHelp size={17} /><span>About</span></button>
+            <button aria-label="Demo notifications" className="topbar-notification" onClick={() => showNotice("No app notifications", "The app does not provide push notifications or live monitoring. Public SMS is disabled by default; local SOS activation does not send messages.")} type="button"><Bell size={18} /><span className="notification-dot" /></button>
             <div className="topbar-profile"><span className="avatar avatar--small">AS</span><span className="topbar-profile-name">Asha</span><ChevronDown size={14} /></div>
           </div>
         </header>
         <main className="main-content">
           <div className={`demo-banner ${combinedStorageWarning ? "demo-banner--warning" : ""}`} role={combinedStorageWarning ? "alert" : undefined}>
             <span className="demo-banner-mark">✳</span>
-            <strong>{combinedStorageWarning ? "LOCAL STORAGE NOTICE" : "LOCAL-ONLY PROTOTYPE"}</strong>
-            <span>{combinedStorageWarning || `${sampleContactNotice}Contacts, selections, SOS and GPS stay on this device; no emergency notifications are delivered.`}</span>
+            <strong>{combinedStorageWarning ? "LOCAL STORAGE NOTICE" : "LOCAL RECORDS + DISABLED SMS"}</strong>
+            <span>{combinedStorageWarning || `${sampleContactNotice}Local SOS/GPS remain on this device. Public SMS is disabled by default; contact attestation does not verify recipient permission.`}</span>
           </div>
           {renderScreen()}
-          <footer className="app-footer"><span>Emergency SOS <i>·</i> Device-only prototype</span><span>Calls require confirmation · No contact notifications <b>♥</b></span></footer>
+          <footer className="app-footer"><span>Emergency SOS <i>·</i> Local records with SMS disabled by default</span><span>Sender attestation · separate send confirmation <b>♥</b></span></footer>
         </main>
       </div>
       <MobileNavigation active={activeScreen} onNavigate={setActiveScreen} />

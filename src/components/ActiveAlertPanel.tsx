@@ -2,12 +2,14 @@ import { useState } from "react";
 import { AlertTriangle, Check, ExternalLink, MapPin, X } from "lucide-react";
 import { EventTimeline, formatTimestamp } from "./EventTimeline";
 import { Modal } from "./Modal";
+import { PublicSosAlert } from "./PublicSosAlert";
 import type { AlertRecord } from "../types";
 
 type ActiveAlertPanelProps = {
   alert: AlertRecord;
   isRequestingLocation: boolean;
   onRequestLocation: (alertId: string) => void;
+  onNavigateToContacts: () => void;
   onCancel: (alertId: string) => void;
   onResolve: (alertId: string) => void;
 };
@@ -16,6 +18,7 @@ export function ActiveAlertPanel({
   alert,
   isRequestingLocation,
   onRequestLocation,
+  onNavigateToContacts,
   onCancel,
   onResolve,
 }: ActiveAlertPanelProps) {
@@ -28,7 +31,7 @@ export function ActiveAlertPanel({
         <div className="active-emergency-title"><span>ACTIVE EMERGENCY · THIS DEVICE ONLY</span><h2>Local SOS is active</h2></div>
         <span className="status-badge status-badge--active">ACTIVE</span>
       </div>
-      <p className="active-emergency-disclaimer">This local SOS record has not placed a call or sent notifications to contacts or emergency services.</p>
+      <p className="active-emergency-disclaimer">This local SOS record has not placed a call or sent notifications by itself. Public SMS is disabled by default; any enabled send requires separate confirmation to contacts in your anonymous session.</p>
       <div className="active-alert-meta">
         <div><span>Alert ID</span><code>{alert.id}</code></div>
         <div><span>Started</span><time dateTime={alert.activatedAt}>{formatTimestamp(alert.activatedAt)}</time></div>
@@ -65,6 +68,13 @@ export function ActiveAlertPanel({
           </button>
         )}
       </section>
+
+      <PublicSosAlert
+        alert={alert}
+        isRequestingLocation={isRequestingLocation}
+        onNavigateToContacts={onNavigateToContacts}
+        onRequestLocation={onRequestLocation}
+      />
 
       <div className="active-timeline-section">
         <div className="active-timeline-heading"><span className="card-overline">EMERGENCY TIMELINE</span><span>{alert.events.length} {alert.events.length === 1 ? "event" : "events"}</span></div>

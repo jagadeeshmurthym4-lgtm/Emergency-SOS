@@ -34,6 +34,26 @@ describe("Supabase browser client", () => {
     expect(getSupabaseClient()).toBe(mocks.createClient.mock.results[0]?.value);
   });
 
+  it("keeps public anonymous ownership in a separate persistent auth storage key", async () => {
+    const { getPublicSupabaseClient } = await import("./supabase");
+
+    expect(mocks.createClient).toHaveBeenCalledTimes(2);
+    expect(mocks.createClient).toHaveBeenNthCalledWith(
+      2,
+      "https://demo-project.supabase.co",
+      "public-anon-key",
+      {
+        auth: {
+          autoRefreshToken: true,
+          persistSession: true,
+          detectSessionInUrl: false,
+          storageKey: "emergency-sos:public-anonymous-session",
+        },
+      },
+    );
+    expect(getPublicSupabaseClient()).toBe(mocks.createClient.mock.results[1]?.value);
+  });
+
   it("remembers and clears the test-SMS screen across the OAuth redirect", async () => {
     const { clearOAuthReturnToActions, prepareOAuthReturnToActions, shouldReturnToActionsAfterOAuth } =
       await import("./supabase");

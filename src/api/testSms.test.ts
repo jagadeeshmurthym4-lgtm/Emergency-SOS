@@ -155,6 +155,18 @@ describe("test SMS serverless endpoint", () => {
     expect(mocks.twilioSend).not.toHaveBeenCalled();
   });
 
+  it("does not allow anonymous public-session users to access the admin test endpoint", async () => {
+    mocks.supabaseGetUser.mockResolvedValue({
+      data: { user: { is_anonymous: true, email: null, email_confirmed_at: null } },
+      error: null,
+    });
+    const call = createCall(validBody());
+    await call.run;
+
+    expect(call.result.statusCode).toBe(403);
+    expect(mocks.twilioSend).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["null body", null],
     ["array body", []],

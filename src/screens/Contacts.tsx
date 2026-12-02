@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Check, Heart, Pencil, Plus, ShieldCheck, Trash2, UsersRound } from "lucide-react";
 import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
+import { PublicSmsContacts } from "../components/PublicSmsContacts";
 import { createId } from "../services/alerts";
 import { normalizeIndianPhone, validateContactName } from "../services/contacts";
 import type { Contact } from "../types";
@@ -67,7 +68,7 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">YOUR SUPPORT SYSTEM <span className="eyebrow-divider">/</span> STORED ON THIS DEVICE</div><h1>Trusted contacts</h1><p>Choose who belongs in your circle and who you may want included in a future alert.</p></div>
+        <div><div className="eyebrow">YOUR SUPPORT SYSTEM <span className="eyebrow-divider">/</span> LOCAL CONTACTS + SERVER-VERIFIED SMS</div><h1>Trusted contacts</h1><p>Manage your private on-device circle. These entries do not authorize SMS delivery.</p></div>
         <button className="primary-button" onClick={() => openEditor()} type="button"><Plus size={17} /> Add contact</button>
       </header>
 
@@ -114,12 +115,14 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
             ))}
           </div>
         )}
-        <div className="demo-note"><span className="demo-note-star">✳</span> Contacts and recipient selections are stored locally (not encrypted). No calls, messages, or notifications are sent.</div>
+        <div className="demo-note"><span className="demo-note-star">✳</span> These contacts and selections remain on this device and are never used as SMS recipients.</div>
       </section>
+
+      <PublicSmsContacts />
 
       <section className="contact-tip">
         <div className="contact-tip-icon"><ShieldCheck size={17} /></div>
-        <div><strong>Choose your circle with care</strong><span>Only select people you trust. Alert-recipient selection is saved for future use; delivery is not implemented.</span></div>
+        <div><strong>Choose your circle with care</strong><span>Local contacts and server-stored SMS contacts are separate lists. Sender attestation does not verify each recipient’s permission.</span></div>
       </section>
 
       {editorOpen && (

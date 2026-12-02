@@ -36,10 +36,30 @@ function createConfiguredClient(): SupabaseClient | null {
   });
 }
 
+function createConfiguredPublicClient(): SupabaseClient | null {
+  const url = import.meta.env.VITE_SUPABASE_URL?.trim() ?? "";
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
+  if (!url || !anonKey || !isAllowedSupabaseUrl(url)) return null;
+
+  return createClient(url, anonKey, {
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+      storageKey: "emergency-sos:public-anonymous-session",
+    },
+  });
+}
+
 const client = createConfiguredClient();
+const publicClient = createConfiguredPublicClient();
 
 export function getSupabaseClient(): SupabaseClient | null {
   return client;
+}
+
+export function getPublicSupabaseClient(): SupabaseClient | null {
+  return publicClient;
 }
 
 export function prepareOAuthReturnToActions(): void {

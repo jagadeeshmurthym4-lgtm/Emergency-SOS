@@ -1,4 +1,3 @@
-import { demoContacts } from "../data/demoData";
 import type { Contact } from "../types";
 
 export const CONTACT_STORAGE_KEY = "emergency-sos.contacts.v1";
@@ -41,14 +40,17 @@ export function loadContacts(storage?: StorageLike): ContactLoadResult {
   try {
     const target = storage ?? window.localStorage;
     const raw = target.getItem(CONTACT_STORAGE_KEY);
-    if (raw === null) return { contacts: demoContacts.map((contact) => ({ ...contact })), warning: null };
+    if (raw === null) return { contacts: [], warning: null };
 
     const parsed: unknown = JSON.parse(raw);
     if (!isObject(parsed) || parsed.version !== 1 || !Array.isArray(parsed.contacts)) {
       return invalidContacts();
     }
 
-    const contacts = parsed.contacts.map(parseContact);
+    const savedContacts = parsed.contacts.filter((contact) =>
+      !isObject(contact) || contact.isSample !== true,
+    );
+    const contacts = savedContacts.map(parseContact);
     if (contacts.some((contact) => contact === null)) return invalidContacts();
 
     const validContacts = contacts.filter((contact): contact is Contact => contact !== null);
@@ -59,7 +61,7 @@ export function loadContacts(storage?: StorageLike): ContactLoadResult {
 
     return { contacts: validContacts, warning: null };
   } catch {
-    return { contacts: demoContacts.map((contact) => ({ ...contact })), warning: "Saved contacts could not be read. Starter samples are shown instead." };
+    return { contacts: [], warning: "Saved contacts could not be read. No sample contacts were added." };
   }
 }
 
@@ -89,8 +91,8 @@ export function saveContacts(contacts: Contact[], storage?: StorageLike): string
 
 function invalidContacts(): ContactLoadResult {
   return {
-    contacts: demoContacts.map((contact) => ({ ...contact })),
-    warning: "Saved contacts were invalid and have been ignored. Starter samples are shown instead.",
+    contacts: [],
+    warning: "Saved contacts were invalid and have been ignored.",
   };
 }
 
@@ -110,8 +112,7 @@ function parseContact(value: unknown): Contact | null {
     typeof value.phone !== "string" ||
     normalizeIndianPhone(value.phone) !== value.phone ||
     typeof value.isEmergencyContact !== "boolean" ||
-    typeof value.selectedForAlerts !== "boolean" ||
-    typeof value.isSample !== "boolean"
+    typeof value.selectedForAlerts !== "boolean"
   ) {
     return null;
   }
@@ -123,6 +124,5 @@ function parseContact(value: unknown): Contact | null {
     phone: value.phone,
     isEmergencyContact: value.isEmergencyContact,
     selectedForAlerts: value.selectedForAlerts,
-    isSample: value.isSample,
   };
 }

@@ -13,32 +13,48 @@ import { ActiveAlertPanel } from "../components/ActiveAlertPanel";
 import { Avatar } from "../components/Avatar";
 import { EventTimeline, formatTimestamp } from "../components/EventTimeline";
 import { Modal } from "../components/Modal";
+import { WorldMap } from "../components/WorldMap";
 import type { AlertRecord, Contact, LocationState, Screen } from "../types";
+import type { LiveLocationStatus } from "../services/geolocation";
 
 type DashboardProps = {
   alerts: AlertRecord[];
   contacts: Contact[];
   activeAlert: AlertRecord | null;
+  cooldownRemaining: number;
+  liveLocation: AlertRecord["location"];
+  liveLocationError: string | null;
+  liveLocationStatus: LiveLocationStatus;
   isRequestingLocation: boolean;
   locationState: LocationState;
+  name: string;
+  notice: string | null;
   onActivate: () => void;
   onCancel: (alertId: string) => void;
   onNavigate: (screen: Screen) => void;
   onRequestLocation: (alertId: string) => void;
   onResolve: (alertId: string) => void;
+  onDismissNotice: () => void;
 };
 
 export function Dashboard({
   alerts,
   contacts,
   activeAlert,
+  cooldownRemaining,
+  liveLocation,
+  liveLocationError,
+  liveLocationStatus,
   isRequestingLocation,
   locationState,
+  name,
+  notice,
   onActivate,
   onCancel,
   onNavigate,
   onRequestLocation,
   onResolve,
+  onDismissNotice,
 }: DashboardProps) {
   const [confirmActivation, setConfirmActivation] = useState(false);
   const now = new Date();
@@ -69,10 +85,10 @@ export function Dashboard({
       <header className="page-heading page-heading--dashboard">
         <div>
           <div className="eyebrow">{todayLabel} <span className="eyebrow-divider">/</span> YOUR SAFETY SPACE</div>
-          <h1>{greeting}, Asha <span className="wave">✦</span></h1>
-          <p>Take a breath. You’re in control of your safety plan.</p>
+          <h1>{name ? `${greeting}, ${name}` : "Your safety space"} <span className="wave">✦</span></h1>
+          <p>Manage your safety plan and live location.</p>
         </div>
-        <div className="heading-side-note"><span className="status-pulse" /> On-device prototype</div>
+        <div className="heading-side-note"><span className="status-pulse" /> Personal SOS dashboard</div>
       </header>
 
       <section aria-label="Emergency SOS" className="sos-hero">
@@ -82,30 +98,33 @@ export function Dashboard({
           <span className="sos-kicker"><span className="sos-kicker-dot" /> YOUR PERSONAL SAFETY PLAN</span>
           <h2>Help is one tap<br />away.</h2>
           <p>Create a local emergency record. It will not place a call or notify anyone.</p>
-          <span className="demo-pill demo-pill--on-dark">LOCAL RECORD · SMS IS SEPARATE</span>
+          <span className="demo-pill demo-pill--on-dark">SMS UNAVAILABLE · NO MESSAGE SENT</span>
         </div>
         <div className="sos-control-wrap">
           <button
             aria-label={activeAlert ? "SOS alert is already active" : "Activate SOS"}
             className={`sos-button ${activeAlert ? "sos-button--active" : ""}`}
-            disabled={Boolean(activeAlert)}
+            disabled={Boolean(activeAlert) || cooldownRemaining > 0}
             onClick={() => setConfirmActivation(true)}
             type="button"
           >
-            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : "ACTIVATE"}</small></span>
+            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : cooldownRemaining > 0 ? `${Math.ceil(cooldownRemaining / 1_000)} SEC` : "ACTIVATE"}</small></span>
           </button>
           <span className="sos-ring sos-ring--one" />
           <span className="sos-ring sos-ring--two" />
-          <span className="sos-caption"><span className="sos-caption-dot" /> {activeAlert ? "Local record active" : "Confirmation required"}</span>
+          <span className="sos-caption"><span className="sos-caption-dot" /> {activeAlert ? "Local record active" : cooldownRemaining > 0 ? "Cooldown after last SOS" : "Confirmation required"}</span>
         </div>
       </section>
+
+      {notice && <div className="activation-notice" role="status"><span>{notice}</span><button aria-label="Dismiss SOS status" onClick={onDismissNotice} type="button">Dismiss</button></div>}
+
+      <WorldMap location={liveLocation} status={liveLocationStatus} statusMessage={liveLocationError} />
 
       {activeAlert && (
         <ActiveAlertPanel
           alert={activeAlert}
           isRequestingLocation={isRequestingLocation}
           onCancel={onCancel}
-          onNavigateToContacts={() => onNavigate("Trusted contacts")}
           onRequestLocation={onRequestLocation}
           onResolve={onResolve}
         />
@@ -159,13 +178,13 @@ export function Dashboard({
             {selectedContacts.slice(0, 2).map((contact) => (
               <div className="contact-preview" key={contact.id}>
                 <Avatar name={contact.name} />
-                <div className="contact-preview-copy"><strong>{contact.name}</strong><span>{contact.relationship} <i /> {contact.isSample ? "Sample contact" : contact.phone}</span></div>
+                <div className="contact-preview-copy"><strong>{contact.name}</strong><span>{contact.relationship} <i /> {contact.phone}</span></div>
                 <span className="selected-for-alerts-badge"><Check size={12} /> Selected</span>
               </div>
             ))}
             {selectedContacts.length === 0 && <p className="selected-contacts-empty">No contacts selected for future alerts. Choose them in Trusted contacts.</p>}
           </div>
-          <div className="demo-note"><span className="demo-note-star">✳</span> This device-only contact selection never authorizes or sends SMS.</div>
+          <div className="demo-note"><span className="demo-note-star">✳</span> These contacts are saved locally. SMS is disabled, so they will not receive a message.</div>
         </article>
 
         <article className="surface-card activity-card">
@@ -188,7 +207,7 @@ export function Dashboard({
               ))}
             </div>
           )}
-          <div className="activity-card-footer"><span>Stored locally · no contact notifications</span></div>
+          <div className="activity-card-footer"><span>Stored locally · SMS unavailable</span></div>
         </article>
       </section>
 

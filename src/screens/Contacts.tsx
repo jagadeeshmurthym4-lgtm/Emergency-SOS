@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { Check, Heart, Pencil, Plus, ShieldCheck, Trash2, UsersRound } from "lucide-react";
 import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
-import { PublicSmsContacts } from "../components/PublicSmsContacts";
 import { createId } from "../services/alerts";
 import { normalizeIndianPhone, validateContactName } from "../services/contacts";
 import type { Contact } from "../types";
@@ -53,7 +52,6 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
       phone: normalizedPhone,
       isEmergencyContact: formData.get("isEmergencyContact") === "on",
       selectedForAlerts: editing?.selectedForAlerts ?? false,
-      isSample: false,
     };
     onContactsChange(editing
       ? contacts.map((contact) => contact.id === editing.id ? nextContact : contact)
@@ -68,14 +66,14 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">YOUR SUPPORT SYSTEM <span className="eyebrow-divider">/</span> LOCAL CONTACTS + SERVER-VERIFIED SMS</div><h1>Trusted contacts</h1><p>Manage your private on-device circle. These entries do not authorize SMS delivery.</p></div>
+        <div><div className="eyebrow">YOUR SUPPORT SYSTEM <span className="eyebrow-divider">/</span> STORED ON THIS DEVICE</div><h1>Trusted contacts</h1><p>Manage your private on-device circle. SMS is unavailable and contacts are never sent a message.</p></div>
         <button className="primary-button" onClick={() => openEditor()} type="button"><Plus size={17} /> Add contact</button>
       </header>
 
       <section className="surface-card contacts-page-card">
         <div className="section-title-row contacts-section-head">
           <div><span className="card-overline">YOUR CIRCLE</span><h2>{contacts.length} trusted {contacts.length === 1 ? "person" : "people"}</h2></div>
-          <span className="demo-tag">{contacts.some((contact) => contact.isSample) ? "FICTIONAL STARTER SAMPLES" : "LOCAL CONTACTS"}</span>
+          <span className="demo-tag">LOCAL CONTACTS</span>
         </div>
         {contacts.length === 0 ? (
           <div className="empty-state">
@@ -95,7 +93,6 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
                   <span className="contact-row-phone">{contact.phone}</span>
                 </div>
                 <div className="contact-row-tags">
-                  {contact.isSample && <span className="contact-sample-badge">Sample</span>}
                   {contact.isEmergencyContact && <span className="contact-row-tag"><Heart size={12} /> Emergency contact</span>}
                 </div>
                 <label className="contact-selection">
@@ -115,14 +112,12 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
             ))}
           </div>
         )}
-        <div className="demo-note"><span className="demo-note-star">✳</span> These contacts and selections remain on this device and are never used as SMS recipients.</div>
+        <div className="demo-note"><span className="demo-note-star">✳</span> These contacts and selections remain on this device. SMS is disabled and no contact will be messaged.</div>
       </section>
-
-      <PublicSmsContacts />
 
       <section className="contact-tip">
         <div className="contact-tip-icon"><ShieldCheck size={17} /></div>
-        <div><strong>Choose your circle with care</strong><span>Local contacts and server-stored SMS contacts are separate lists. Sender attestation does not verify each recipient’s permission.</span></div>
+        <div><strong>Choose your circle with care</strong><span>Your contacts are stored locally only and are not shared with a messaging service.</span></div>
       </section>
 
       {editorOpen && (

@@ -3,6 +3,7 @@ export type Screen =
   | "Trusted contacts"
   | "Alert history"
   | "Emergency actions"
+  | "Profile"
   | "Settings";
 
 export type Contact = {
@@ -12,7 +13,6 @@ export type Contact = {
   phone: string;
   isEmergencyContact: boolean;
   selectedForAlerts: boolean;
-  isSample: boolean;
 };
 
 export type AlertRecord = {

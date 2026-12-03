@@ -736,3 +736,72 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .public-sms-history-alert li { align-items: flex-start; flex-direction: column; }
   .modal-actions--stack { align-items: stretch; flex-direction: column-reverse; }
 }
+
+.submission-banner {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 20px;
+  padding: 8px 11px;
+  border: 1px solid #efcfcd;
+  border-radius: 7px;
+  color: #87373a;
+  background: #fff3f2;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.submission-banner strong { flex: 0 0 auto; font-size: 8px; letter-spacing: .55px; }
+.submission-banner strong::after { height: 12px; display: inline-block; margin: 0 0 0 9px; border-left: 1px solid #e8c2c0; content: ""; vertical-align: middle; }
+.submission-banner--warning { border-color: #efcfcd; }
+.topbar-actions { gap: 12px; }
+.topbar-profile { padding: 6px 8px; border: 1px solid #e8edf2; border-radius: 8px; background: #fff; cursor: pointer; }
+.sms-disabled-label { display: inline-flex; align-items: center; padding: 6px 9px; border: 1px solid #efcfcd; border-radius: 20px; color: #9c3438; background: #fff5f4; font-size: 8px; font-weight: 700; letter-spacing: .4px; white-space: nowrap; }
+.sidebar-user { width: 100%; border: 0; border-top: 1px solid #ffffff17; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.sidebar-user:hover .sidebar-user-copy strong { color: #fff; }
+.activation-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 13px; border: 1px solid #efcfcd; border-radius: 9px; color: #87373a; background: #fff3f2; font-size: 10px; line-height: 1.5; }
+.activation-notice button { flex: 0 0 auto; padding: 5px 8px; border: 1px solid #e8c2c0; border-radius: 6px; color: #87373a; background: #fff; font-size: 9px; }
+.world-map-card { overflow: hidden; padding: 16px 17px 12px; border: 1px solid #e9edf2; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px #20334b05; }
+.world-map-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.world-map-heading h2 { margin: 4px 0 0; color: #243248; font: 700 14px "Manrope", sans-serif; }
+.map-location-status { display: inline-flex; align-items: center; gap: 6px; color: #68778a; font-size: 9px; }
+.map-location-status > span { width: 7px; height: 7px; border-radius: 50%; background: #d29b4a; }
+.map-location-status--available > span { background: #53b795; box-shadow: 0 0 0 4px #53b7951b; }
+.map-location-status--denied > span, .map-location-status--error > span, .map-location-status--unsupported > span { background: #d9585d; }
+.map-status-message { margin: -4px 0 9px; color: #87373a; font-size: 9px; }
+.world-map { height: 370px; position: relative; overflow: hidden; border: 1px solid #dfe5e9; border-radius: 9px; background: #e8edf0; cursor: grab; touch-action: none; user-select: none; }
+.world-map:active { cursor: grabbing; }
+.world-map-tile { width: 256px; height: 256px; position: absolute; max-width: none; pointer-events: none; }
+.world-map-marker { width: 23px; height: 23px; position: absolute; z-index: 2; display: grid; place-items: center; border: 3px solid #fff; border-radius: 50%; background: #d72f38; box-shadow: 0 2px 8px #17233880; transform: translate(-50%, -50%); }
+.world-map-marker::before { width: 40px; height: 40px; position: absolute; border: 2px solid #d72f3840; border-radius: 50%; background: #d72f3817; content: ""; }
+.world-map-marker > span { width: 6px; height: 6px; z-index: 1; border-radius: 50%; background: #fff; }
+.world-map-controls { position: absolute; z-index: 3; top: 10px; right: 10px; display: grid; gap: 5px; }
+.world-map-controls button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #dce2e7; border-radius: 7px; color: #344156; background: #fff; box-shadow: 0 1px 5px #1723381c; }
+.world-map-controls button:disabled { color: #abb4be; cursor: not-allowed; }
+.world-map-attribution { position: absolute; right: 0; bottom: 0; z-index: 3; padding: 3px 6px; color: #37414c; background: #ffffffd9; font-size: 8px; }
+.world-map-caption { margin-top: 8px; color: #657388; font-size: 9px; }
+.profile-section-icon { color: #6576b4; }
+.profile-form { display: grid; gap: 14px; max-width: 600px; margin-top: 18px; }
+.profile-form > label { display: grid; gap: 6px; color: #59687b; font-size: 9px; font-weight: 600; }
+.profile-form input { width: 100%; min-height: 38px; padding: 9px 10px; border: 1px solid #e3e8ee; border-radius: 7px; color: #344156; background: #fff; font-size: 10px; }
+.profile-phone-fields { min-width: 0; display: grid; gap: 9px; margin: 0; padding: 12px; border: 1px solid #edf0f3; border-radius: 8px; }
+.profile-phone-fields legend { padding: 0 5px; color: #59687b; font-size: 9px; font-weight: 600; }
+.profile-phone-input { display: flex; align-items: center; gap: 8px; }
+.profile-add-phone { justify-self: start; padding: 4px 0; }
+.profile-save-status { margin: 0; color: #326d54; font-size: 9px; }
+.sms-unavailable-card { display: flex; align-items: center; gap: 13px; padding: 16px; }
+.sms-unavailable-card h2 { margin: 4px 0; color: #243248; font: 700 14px "Manrope", sans-serif; }
+.sms-unavailable-card p { margin: 0; color: #657388; font-size: 9px; line-height: 1.5; }
+.sms-unavailable-card .sms-disabled-label { margin-left: auto; }
+
+@media (max-width: 520px) {
+  .submission-banner { align-items: flex-start; flex-direction: column; gap: 4px; font-size: 8px; }
+  .submission-banner strong::after { display: none; }
+  .world-map-card { padding: 12px; }
+  .world-map { height: 300px; }
+  .map-location-status { font-size: 7px; }
+  .world-map-heading { align-items: flex-start; }
+  .sms-unavailable-card { align-items: flex-start; flex-wrap: wrap; }
+  .sms-unavailable-card .sms-disabled-label { margin-left: 0; }
+  .topbar-actions { gap: 7px; }
+}

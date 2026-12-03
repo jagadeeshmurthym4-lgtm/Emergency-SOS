@@ -6,6 +6,7 @@ import {
   Settings,
   Shield,
   UsersRound,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import type { Screen } from "../types";
@@ -15,12 +16,14 @@ const navigation: { label: Screen; icon: LucideIcon }[] = [
   { label: "Trusted contacts", icon: UsersRound },
   { label: "Alert history", icon: ClipboardList },
   { label: "Emergency actions", icon: PhoneCall },
+  { label: "Profile", icon: UserRound },
   { label: "Settings", icon: Settings },
 ];
 
 type NavigationProps = {
   active: Screen;
   onNavigate: (screen: Screen) => void;
+  profileName?: string;
 };
 
 function Brand() {
@@ -32,7 +35,8 @@ function Brand() {
   );
 }
 
-export function Sidebar({ active, onNavigate }: NavigationProps) {
+export function Sidebar({ active, onNavigate, profileName = "" }: NavigationProps) {
+  const initials = profileName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return (
     <aside className="sidebar">
       <Brand />
@@ -57,11 +61,10 @@ export function Sidebar({ active, onNavigate }: NavigationProps) {
         <div className="sidebar-help-icon"><Activity size={18} /></div>
         <div><strong>Here for you</strong><span>Safety starts with a plan.</span></div>
       </div>
-      <div className="sidebar-user">
-        <div className="avatar avatar--sidebar">AS</div>
-        <div className="sidebar-user-copy"><strong>Asha Sharma</strong><span>Demo profile</span></div>
-        <span className="demo-dot" title="Demo data" />
-      </div>
+      <button aria-label="Open profile" className="sidebar-user" onClick={() => onNavigate("Profile")} type="button">
+        <div className="avatar avatar--sidebar">{initials || <UserRound size={15} />}</div>
+        <div className="sidebar-user-copy"><strong>{profileName || "Your profile"}</strong><span>Session only</span></div>
+      </button>
     </aside>
   );
 }

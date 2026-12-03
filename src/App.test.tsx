@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -6,11 +6,13 @@ import { transitionAlertStatus } from "./services/alerts";
 import type { AlertRecord } from "./types";
 
 const getCurrentPosition = vi.fn<Geolocation["getCurrentPosition"]>();
+const watchPosition = vi.fn<Geolocation["watchPosition"]>();
+const clearWatch = vi.fn<Geolocation["clearWatch"]>();
 
 function installGeolocation() {
   Object.defineProperty(navigator, "geolocation", {
     configurable: true,
-    value: { getCurrentPosition },
+    value: { getCurrentPosition, watchPosition, clearWatch },
   });
 }
 
@@ -38,6 +40,20 @@ async function addContact(
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add contact" }));
 }
 
+function seedTrustedContact() {
+  localStorage.setItem("emergency-sos.contacts.v1", JSON.stringify({
+    version: 1,
+    contacts: [{
+      id: "trusted-contact-1",
+      name: "Riya Sharma",
+      relationship: "Sister",
+      phone: "+91 98765 43210",
+      isEmergencyContact: false,
+      selectedForAlerts: false,
+    }],
+  }));
+}
+
 function successfulPosition(latitude = 37.7749, longitude = -122.4194, accuracy = 17.2): GeolocationPosition {
   return {
     coords: {
@@ -59,6 +75,9 @@ describe("Emergency SOS UI", () => {
   beforeEach(() => {
     localStorage.clear();
     getCurrentPosition.mockReset();
+    watchPosition.mockReset();
+    watchPosition.mockReturnValue(1);
+    clearWatch.mockReset();
     installGeolocation();
   });
 
@@ -66,7 +85,7 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: /good (morning|afternoon|evening), asha/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /your safety space/i })).toBeInTheDocument();
 
     const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
     await user.click(mainNavigation.getByRole("button", { name: "Trusted contacts" }));
@@ -81,24 +100,53 @@ describe("Emergency SOS UI", () => {
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
   });
 
-  it("supports the mobile navigation and settings controls", async () => {
+  it("supports mobile profile editing without storing personal data", async () => {
     const user = userEvent.setup();
     render(<App />);
     const mobileNavigation = within(screen.getByRole("navigation", { name: "Mobile navigation", hidden: true }));
+    await user.click(mobileNavigation.getByRole("button", { name: "Profile", hidden: true }));
+    await user.type(screen.getByLabelText("Your name"), "Sam Taylor");
+    await user.type(screen.getByLabelText("Phone number 1"), "+1 415 555 0100");
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(screen.getByText(/Saved for this browser session only/)).toBeInTheDocument();
+    expect(localStorage.getItem("emergency-sos.profile.v1")).toBeNull();
+
+    await user.click(mobileNavigation.getByRole("button", { name: "Settings", hidden: true }));
+    expect(screen.getByRole("heading", { name: "SMS is unavailable" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Learn more" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("dashboard watches your position while the site is open");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Understood" }));
+
     await user.click(mobileNavigation.getByRole("button", { name: "Actions", hidden: true }));
     expect(mobileNavigation.getByRole("button", { name: "Actions", hidden: true })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { name: "Emergency actions" })).toBeInTheDocument();
+  });
 
-    await user.click(mobileNavigation.getByRole("button", { name: "Settings", hidden: true }));
-    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
-    const checkIn = screen.getByRole("checkbox", { name: "Safety check-in reminders" });
-    await user.click(checkIn);
-    expect(checkIn).not.toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Edit profile" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Profile editing is not connected");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Understood" }));
-    await user.click(screen.getByRole("button", { name: "Learn more" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Location is requested only from the active SOS screen");
+  it("shows a real map without inventing a GPS position", () => {
+    render(<App />);
+    expect(screen.getByRole("application", { name: /interactive openstreetmap/i })).toBeInTheDocument();
+    expect(screen.getByText(/No sample marker is displayed/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Your current GPS location/)).not.toBeInTheDocument();
+  });
+
+  it("does not expose sign-in or SMS send controls", () => {
+    render(<App />);
+    expect(screen.queryByRole("button", { name: /sign in|sign up|send.*sms/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Prepare secure messaging")).not.toBeInTheDocument();
+    expect(screen.getByText(/SMS is disabled and unavailable/)).toBeInTheDocument();
+  });
+
+  it("updates the map marker as browser GPS position changes", () => {
+    const view = render(<App />);
+    const onPosition = watchPosition.mock.calls[0]?.[0];
+    expect(onPosition).toBeTypeOf("function");
+    act(() => onPosition?.(successfulPosition()));
+    expect(screen.getByRole("img", { name: /Your current GPS location, accuracy 17 metres/ })).toBeInTheDocument();
+
+    act(() => onPosition?.(successfulPosition(37.775, -122.419, 8)));
+    expect(screen.getByRole("img", { name: /Your current GPS location, accuracy 8 metres/ })).toBeInTheDocument();
+    view.unmount();
+    expect(clearWatch).toHaveBeenCalled();
   });
 
   it("does not activate SOS until the user confirms", async () => {
@@ -233,6 +281,24 @@ describe("Emergency SOS UI", () => {
     expect(JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts.filter((alert: { status: string }) => alert.status === "ACTIVE")).toHaveLength(1);
   });
 
+  it("enforces a cooldown after an SOS is cancelled", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm SOS" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel active alert" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
+
+      expect(screen.getByRole("button", { name: "Activate SOS" })).toBeDisabled();
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(screen.getByRole("button", { name: "Activate SOS" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reports localStorage write failures without crashing the active SOS flow", async () => {
     const user = userEvent.setup();
     const originalSetItem = Storage.prototype.setItem;
@@ -248,18 +314,25 @@ describe("Emergency SOS UI", () => {
     setItem.mockRestore();
   });
 
-  it("generates a different alert ID for each confirmed activation", async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await activateSos(user);
-    const firstId = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts[0].id;
+  it("generates a different alert ID for each confirmed activation", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm SOS" }));
+      const firstId = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts[0].id;
 
-    await user.click(screen.getByRole("button", { name: "Cancel active alert" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
-    await activateSos(user);
-
-    const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
-    expect(stored.alerts[1].id).not.toBe(firstId);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel active alert" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
+      act(() => vi.advanceTimersByTime(30_000));
+      fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm SOS" }));
+      const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
+      expect(stored.alerts[1].id).not.toBe(firstId);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("requests and stores real browser coordinates only after the user asks", async () => {
@@ -393,6 +466,7 @@ describe("Emergency SOS UI", () => {
   });
 
   it("edits contacts and allows emergency contact marking", async () => {
+    seedTrustedContact();
     const user = userEvent.setup();
     render(<App />);
     await openContacts(user);
@@ -413,6 +487,7 @@ describe("Emergency SOS UI", () => {
   });
 
   it("rejects invalid Indian numbers and duplicate normalized phone numbers", async () => {
+    seedTrustedContact();
     const user = userEvent.setup();
     render(<App />);
     await openContacts(user);
@@ -432,6 +507,7 @@ describe("Emergency SOS UI", () => {
   });
 
   it("selects alert recipients, shows them on the dashboard, and restores selection after remount", async () => {
+    seedTrustedContact();
     const user = userEvent.setup();
     const view = render(<App />);
     await openContacts(user);
@@ -452,6 +528,7 @@ describe("Emergency SOS UI", () => {
   });
 
   it("deletes a contact only after confirmation and preserves alert history", async () => {
+    seedTrustedContact();
     const user = userEvent.setup();
     render(<App />);
     await activateSos(user);
@@ -552,5 +629,25 @@ describe("Emergency SOS UI", () => {
 
     expect(screen.getByRole("heading", { name: "Your circle starts here" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add your first contact" })).toBeInTheDocument();
+  });
+
+  it("removes previously saved fictional starter contacts", async () => {
+    localStorage.setItem("emergency-sos.contacts.v1", JSON.stringify({
+      version: 1,
+      contacts: [{
+        id: "contact-1",
+        name: "Riya Sharma",
+        relationship: "Sister",
+        phone: "+91 98765 43210",
+        isEmergencyContact: false,
+        selectedForAlerts: false,
+        isSample: true,
+      }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openContacts(user);
+    expect(screen.queryByText("Riya Sharma")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your circle starts here" })).toBeInTheDocument();
   });
 });

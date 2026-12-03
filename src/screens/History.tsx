@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ArrowUpRight, CalendarDays, ExternalLink, MapPin, Siren } from "lucide-react";
 import { EventTimeline, formatTimestamp } from "../components/EventTimeline";
 import { Modal } from "../components/Modal";
-import { PublicSmsHistory } from "../components/PublicSmsHistory";
 import type { AlertRecord } from "../types";
 
 export function History({ alerts }: { alerts: AlertRecord[] }) {
@@ -47,8 +46,6 @@ export function History({ alerts }: { alerts: AlertRecord[] }) {
         )}
         <div className="demo-note"><span className="demo-note-star">✳</span> Records are stored in this browser’s local storage. No contacts or emergency services receive these records.</div>
       </section>
-
-      <PublicSmsHistory />
 
       {selected && (
         <Modal onClose={() => setSelected(null)} title="Emergency SOS details" eyebrow="ON-DEVICE RECORD" size="wide">

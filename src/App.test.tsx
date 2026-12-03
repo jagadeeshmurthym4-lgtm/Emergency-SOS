@@ -287,9 +287,9 @@ describe("Emergency SOS UI", () => {
       expect(screen.getByText(/Backup exported\./)).toBeInTheDocument();
     } finally {
       if (originalCreateObjectURL) Object.defineProperty(URL, "createObjectURL", originalCreateObjectURL);
-      else delete (URL as typeof URL & { createObjectURL?: unknown }).createObjectURL;
+      else Reflect.deleteProperty(URL, "createObjectURL");
       if (originalRevokeObjectURL) Object.defineProperty(URL, "revokeObjectURL", originalRevokeObjectURL);
-      else delete (URL as typeof URL & { revokeObjectURL?: unknown }).revokeObjectURL;
+      else Reflect.deleteProperty(URL, "revokeObjectURL");
     }
   });
 
@@ -352,7 +352,7 @@ describe("Emergency SOS UI", () => {
 
     expect(localStorage.getItem("emergency-sos.contacts.v1")).toBeNull();
     expect(localStorage.getItem("other-app.keep")).toBe("keep");
-    expect(screen.getByRole("status")).toHaveTextContent("All Emergency SOS data was cleared");
+    expect(screen.getByText("All Emergency SOS data was cleared from this browser.")).toBeInTheDocument();
   });
 
   it("limits the network indicator to ONLINE or OFFLINE", () => {

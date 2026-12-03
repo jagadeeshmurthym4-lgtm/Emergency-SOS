@@ -27,6 +27,7 @@ type DashboardProps = {
   activeAlert: AlertRecord | null;
   cooldownRemaining: number;
   activationCountdown: number | null;
+  voiceEnabled: boolean;
   liveLocation: AlertRecord["location"];
   liveLocationError: string | null;
   liveLocationStatus: LiveLocationStatus;
@@ -49,6 +50,7 @@ export function Dashboard({
   activeAlert,
   cooldownRemaining,
   activationCountdown,
+  voiceEnabled,
   liveLocation,
   liveLocationError,
   liveLocationStatus,
@@ -161,15 +163,17 @@ export function Dashboard({
 
       {notice && <div className="activation-notice" role="status"><span>{notice}</span><button aria-label="Dismiss SOS status" onClick={onDismissNotice} type="button">Dismiss</button></div>}
 
-      <VoiceControls
-        activeAlertId={activeAlert?.id ?? null}
-        cooldownRemaining={cooldownRemaining}
-        location={liveLocation}
-        locationStatus={liveLocationStatus}
-        onActivate={onActivate}
-        onCancel={onCancel}
-        onNavigate={onNavigate}
-      />
+      {voiceEnabled && (
+        <VoiceControls
+          activeAlertId={activeAlert?.id ?? null}
+          cooldownRemaining={cooldownRemaining}
+          location={liveLocation}
+          locationStatus={liveLocationStatus}
+          onActivate={onActivate}
+          onCancel={onCancel}
+          onNavigate={onNavigate}
+        />
+      )}
 
       <section aria-label="Simulated responder tracking" className="surface-card responder-tracking">
         <div>

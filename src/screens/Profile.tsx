@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2, UserRound } from "lucide-react";
-import { saveProfile, type UserProfile } from "../services/profile";
+import { saveProfile as persistProfile, type UserProfile } from "../services/profile";
 
 type ProfileProps = {
   profile: UserProfile;
@@ -44,7 +44,7 @@ export function Profile({ profile, onSave }: ProfileProps) {
       iceNotes: iceNotes.trim(),
       persistLocally,
     };
-    const persistenceError = saveProfile(updatedProfile);
+    const persistenceError = persistProfile(updatedProfile);
     onSave(updatedProfile);
     setSaveError(persistenceError);
     setError(null);

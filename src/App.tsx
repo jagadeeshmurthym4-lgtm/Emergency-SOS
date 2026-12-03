@@ -8,7 +8,7 @@ import { Contacts } from "./screens/Contacts";
 import { Dashboard } from "./screens/Dashboard";
 import { History } from "./screens/History";
 import { Profile } from "./screens/Profile";
-import { loadProfile, type UserProfile } from "./services/profile";
+import { loadProfile, saveProfile, type UserProfile } from "./services/profile";
 import { Settings } from "./screens/Settings";
 import { NearbyServices } from "./screens/NearbyServices";
 import { createId, loadAlerts, saveAlerts, transitionAlertStatus } from "./services/alerts";
@@ -20,9 +20,11 @@ import {
   loadOfflineQueue,
   reconcileOfflineQueueLocally,
   recoverQueuedAlerts,
+  saveOfflineQueueItems,
   syncPendingOfflineRecords,
   type OfflineQueueItem,
 } from "./services/offlineQueue";
+import { defaultPreferences, loadPreferences, savePreferences, type SafetyPreferences } from "./services/preferences";
 import type { AlertEvent, AlertRecord, Contact, IncidentType, LocationState, Screen } from "./types";
 
 type Notice = { title: string; message: string };
@@ -81,20 +83,21 @@ export default function App() {
   const updateAlertRef = useRef(updateAlert);
   const reconcileOfflineQueueRef = useRef(reconcileOfflineQueue);
   const hasInitialQueue = initialOfflineQueue.items.length > 0;
-  const lastActivationAtRef = useRef(
+  const [lastActivationAt, setLastActivationAt] = useState(() =>
     Math.max(0, ...initialAlerts.alerts.map((alert) => Date.parse(alert.activatedAt))),
   );
   const [storageWarning, setStorageWarning] = useState<string | null>(initialAlerts.warning);
   const [contactStorageWarning, setContactStorageWarning] = useState<string | null>(initialContacts.warning);
   const [requestingLocationAlertId, setRequestingLocationAlertId] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
+  const [preferences, setPreferences] = useState<SafetyPreferences>(() => loadPreferences());
   const [liveLocation, setLiveLocation] = useState<AlertRecord["location"]>(null);
   const [liveLocationStatus, setLiveLocationStatus] = useState<LiveLocationStatus>("idle");
   const [liveLocationError, setLiveLocationError] = useState<string | null>(null);
   const [activationNotice, setActivationNotice] = useState<string | null>(null);
   const [activationCountdown, setActivationCountdown] = useState<number | null>(null);
   const completeSOSCountdownRef = useRef<() => void>(() => undefined);
-  const [clock, setClock] = useState(Date.now());
+  const [clock, setClock] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 1_000);
@@ -105,13 +108,18 @@ export default function App() {
   const latestAlert = [...alerts].sort((left, right) => Date.parse(right.activatedAt) - Date.parse(left.activatedAt))[0] ?? null;
   const latestLocationAlert = [...alerts].reverse().find((alert) => alert.locationState !== "idle" || alert.location !== null) ?? null;
   const combinedStorageWarning = [storageWarning, contactStorageWarning].filter(Boolean).join(" ");
-  const cooldownRemaining = Math.max(0, Math.min(SOS_COOLDOWN_MS, SOS_COOLDOWN_MS - (clock - lastActivationAtRef.current)));
+  const cooldownRemaining = lastActivationAt === 0 || clock === 0
+    ? 0
+    : Math.max(0, Math.min(SOS_COOLDOWN_MS, SOS_COOLDOWN_MS - (clock - lastActivationAt)));
   const syncEndpointAvailable = hasConfiguredSyncEndpoint(SOS_SYNC_ENDPOINT);
-  completeSOSCountdownRef.current = () => createLocalAlert({
-    origin: "self",
-    location: null,
-    locationState: "idle",
-    locationError: null,
+
+  useEffect(() => {
+    completeSOSCountdownRef.current = () => createLocalAlert({
+      origin: "self",
+      location: null,
+      locationState: "idle",
+      locationError: null,
+    });
   });
 
   useEffect(() => {
@@ -247,11 +255,11 @@ export default function App() {
     }
     const activatedAt = new Date().toISOString();
     const activationTime = Date.parse(activatedAt);
-    if (activationTime - lastActivationAtRef.current < SOS_COOLDOWN_MS) {
-      setActivationNotice(`Please wait ${Math.ceil((SOS_COOLDOWN_MS - (activationTime - lastActivationAtRef.current)) / 1_000)} seconds before starting another record.`);
+    if (activationTime - lastActivationAt < SOS_COOLDOWN_MS) {
+      setActivationNotice(`Please wait ${Math.ceil((SOS_COOLDOWN_MS - (activationTime - lastActivationAt)) / 1_000)} seconds before starting another record.`);
       return false;
     }
-    lastActivationAtRef.current = activationTime;
+    setLastActivationAt(activationTime);
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
     const description = details.origin === "self"
       ? "SOS record created."
@@ -294,13 +302,69 @@ export default function App() {
 
   function activateAlert() {
     if (activationCountdown !== null) return;
-    setActivationCountdown(3);
-    setActivationNotice("SOS starts in 3 seconds. Activate again to cancel.");
+    setActivationCountdown(preferences.sosCountdownSeconds);
+    setActivationNotice(`SOS starts in ${preferences.sosCountdownSeconds} seconds. Activate again to cancel.`);
+    if (preferences.hapticsEnabled) window.navigator.vibrate?.(80);
   }
 
   function cancelSOSCountdown() {
     setActivationCountdown(null);
     setActivationNotice("SOS countdown cancelled. No record was created.");
+  }
+
+  function updatePreferences(next: SafetyPreferences) {
+    setPreferences(next);
+    const warning = savePreferences(next);
+    if (warning) setStorageWarning(warning);
+  }
+
+  function restoreBackup(data: {
+    alerts: AlertRecord[];
+    contacts: Contact[];
+    pendingRecords: OfflineQueueItem[];
+    profile: UserProfile;
+    preferences: SafetyPreferences;
+  }) {
+    const historyWarning = saveAlerts(data.alerts);
+    const contactsWarning = saveContacts(data.contacts);
+    alertsRef.current = data.alerts;
+    setAlerts(data.alerts);
+    setStorageWarning(historyWarning);
+    setContacts(data.contacts);
+    setContactStorageWarning(contactsWarning);
+    setProfile(data.profile);
+    const profileWarning = saveProfile(data.profile);
+    setOfflineQueueItems(data.pendingRecords);
+    const queueWarning = saveOfflineQueueItems(data.pendingRecords);
+    updatePreferences(data.preferences);
+    const combinedWarning = [historyWarning, contactsWarning, profileWarning, queueWarning].filter(Boolean).join(" ") || null;
+    setStorageWarning(combinedWarning);
+  }
+
+  function clearAllLocalData() {
+    let warning: string | null = null;
+    try {
+      for (const key of Object.keys(window.localStorage)) {
+        if (key.startsWith("emergency-sos.")) window.localStorage.removeItem(key);
+      }
+    } catch {
+      warning = "Some local data could not be removed from this browser.";
+    }
+    alertsRef.current = [];
+    setAlerts([]);
+    setContacts([]);
+    setOfflineQueueItems([]);
+    setProfile({ name: "", phoneNumbers: [], bloodGroup: "", allergies: "", medications: "", iceNotes: "", persistLocally: false });
+    setPreferences(defaultPreferences);
+    setStorageWarning(warning);
+    setContactStorageWarning(null);
+    setLiveLocation(null);
+    liveLocationRef.current = null;
+    setLiveLocationStatus("idle");
+    setLiveLocationError(null);
+    setActivationCountdown(null);
+    setActivationNotice(null);
+    setLastActivationAt(0);
   }
 
   function createBystanderIncident(report: {
@@ -457,7 +521,7 @@ export default function App() {
           onCreateIncident={createBystanderIncident}
         />;
       case "Emergency actions":
-        return <Actions />;
+        return <Actions countryRegion={preferences.countryRegion} />;
       case "Profile":
         return <Profile onSave={setProfile} profile={profile} />;
       case "Settings":
@@ -465,6 +529,11 @@ export default function App() {
           liveLocationStatus={liveLocationStatus}
           locationState={latestLocationAlert?.locationState ?? null}
           isRequestingLocation={requestingLocationAlertId !== null}
+          preferences={preferences}
+          onPreferencesChange={updatePreferences}
+          backupData={{ alerts, contacts, pendingRecords: offlineQueueItems, profile, preferences }}
+          onRestoreBackup={restoreBackup}
+          onClearAllData={clearAllLocalData}
         />;
       case "Nearby Services":
         return <NearbyServices onLocation={setNearbyLocation} onNavigate={navigateToScreen} />;
@@ -476,6 +545,7 @@ export default function App() {
             contacts={contacts}
             cooldownRemaining={cooldownRemaining}
             activationCountdown={activationCountdown}
+            voiceEnabled={preferences.voiceEnabled}
             liveLocation={liveLocation}
             liveLocationError={liveLocationError}
             liveLocationStatus={liveLocationStatus}

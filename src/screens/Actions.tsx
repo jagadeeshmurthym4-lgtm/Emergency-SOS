@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Flame, HeartPulse, Phone, Shield, Siren, UsersRound } from "lucide-react";
+import { Flame, HeartPulse, Phone, Shield, ShieldAlert, Siren, UsersRound } from "lucide-react";
 import { Modal } from "../components/Modal";
 
 const services = [
@@ -8,24 +8,28 @@ const services = [
   { id: "fire", number: "112", service: "Fire", detail: "Fire and rescue response", icon: Flame, accent: "orange" },
   { id: "women", number: "181", service: "Women Helpline", detail: "Women in distress support", icon: Shield, accent: "blue" },
   { id: "child", number: "1098", service: "Child Helpline", detail: "Child protection support", icon: UsersRound, accent: "green" },
+  { id: "cyber", number: "1930", service: "Cyber Crime Helpline", detail: "Report cyber financial fraud", icon: ShieldAlert, accent: "blue" },
 ];
 
-export function Actions() {
+export function Actions({ countryRegion }: { countryRegion: "India" | "Other region" }) {
   const [selected, setSelected] = useState<(typeof services)[number] | null>(null);
 
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">KEEP CLOSE AT HAND <span className="eyebrow-divider">/</span> INDIA</div><h1>Emergency actions</h1><p>Important numbers and a simple plan for getting help.</p></div>
+        <div><div className="eyebrow">KEEP CLOSE AT HAND <span className="eyebrow-divider">/</span> {countryRegion.toUpperCase()}</div><h1>Emergency actions</h1><p>Important numbers and a simple plan for getting help.</p></div>
       </header>
 
-      <section className="actions-banner">
+      {countryRegion === "India" ? <section className="actions-banner">
         <div className="actions-banner-icon"><Phone size={20} /></div>
         <div><span className="card-overline">INDIA EMERGENCY NUMBER</span><h2>One number. Any emergency.</h2><p>112 is India's national emergency response number.</p></div>
         <div className="actions-banner-number">112</div>
-      </section>
+      </section> : <section className="actions-banner">
+        <div className="actions-banner-icon"><Phone size={20} /></div>
+        <div><span className="card-overline">YOUR REGION</span><h2>Use your local emergency number</h2><p>The India-specific directory is hidden. Select India in Settings to view Indian helplines.</p></div>
+      </section>}
 
-      <section className="number-section">
+      {countryRegion === "India" ? <section className="number-section">
         <div className="section-title-row"><div><span className="card-overline">QUICK REFERENCE</span><h2>Emergency numbers</h2></div><span className="demo-tag">CALL REQUIRES CONFIRMATION</span></div>
         <div className="number-grid">
           {services.map(({ id, number, service, detail, icon: Icon, accent }) => (
@@ -36,7 +40,7 @@ export function Actions() {
             </article>
           ))}
         </div>
-      </section>
+      </section> : <section className="surface-card action-plan-card"><p className="regional-number-note">For emergencies, contact the local emergency service for your location. This app does not dispatch responders.</p></section>}
 
       <section className="surface-card action-plan-card">
         <div className="section-title-row"><div><span className="card-overline">A SIMPLE PLAN</span><h2>When you need support</h2></div><span className="action-plan-icon"><Shield size={18} /></span></div>

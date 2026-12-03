@@ -22,9 +22,9 @@ Emergency SOS is a local-first safety-planning prototype for creating and managi
 | --- | --- |
 | Local SOS and bystander records, history, status transitions, contacts, and browser storage warnings | Emergency dispatch or automatic notification to responders or contacts |
 | Browser geolocation after an explicit location action, and current-position display | The responder route, movement, status, and ETA |
-| Optional same-origin record-sync request when explicitly configured | SMS sending from the client; no client SMS flow is enabled |
+| Optional same-origin record-sync request when explicitly configured | Any guarantee that a local record or queued record reaches another device |
 | User-initiated `tel:`, `sms:`, and WhatsApp links with optional coordinates | Automatic dialing or message delivery without user confirmation |
-| Voice input through browser speech-recognition support, with touch controls as fallback | Any guarantee that a local record or queued record reaches another device |
+| Voice input through browser speech-recognition support, with touch controls as fallback | Reliable speech recognition on every browser or device |
 
 The repository also contains server-side API sources and a Supabase migration. They are separate from the Vite browser application and are not called by the current client SOS flow. Their presence does not mean SMS or emergency dispatch is configured or available.
 

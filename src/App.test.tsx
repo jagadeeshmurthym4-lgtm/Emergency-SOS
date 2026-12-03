@@ -266,6 +266,95 @@ describe("Emergency SOS UI", () => {
     expect(screen.queryByText("1930")).not.toBeInTheDocument();
   });
 
+  it("exports a local JSON backup", async () => {
+    const user = userEvent.setup();
+    const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+    const createObjectURL = vi.fn(() => "blob:backup");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    const revokeObjectURL = vi.fn();
+    const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectURL });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+
+    try {
+      render(<App />);
+      await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Settings" }));
+      await user.click(screen.getByRole("button", { name: "Export JSON backup" }));
+
+      expect(createObjectURL).toHaveBeenCalledWith(expect.objectContaining({ type: "application/json" }));
+      expect(click).toHaveBeenCalled();
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:backup");
+      expect(screen.getByText(/Backup exported\./)).toBeInTheDocument();
+    } finally {
+      if (originalCreateObjectURL) Object.defineProperty(URL, "createObjectURL", originalCreateObjectURL);
+      else delete (URL as typeof URL & { createObjectURL?: unknown }).createObjectURL;
+      if (originalRevokeObjectURL) Object.defineProperty(URL, "revokeObjectURL", originalRevokeObjectURL);
+      else delete (URL as typeof URL & { revokeObjectURL?: unknown }).revokeObjectURL;
+    }
+  });
+
+  it("imports valid backups and leaves local data unchanged when a backup is invalid", async () => {
+    seedTrustedContact();
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Settings" }));
+
+    const backup = {
+      format: "emergency-sos-backup",
+      version: 1,
+      data: {
+        alerts: [],
+        contacts: [],
+        pendingRecords: [],
+        profile: {
+          name: "Alex Morgan",
+          phoneNumbers: ["+91 90000 12345"],
+          bloodGroup: "O+",
+          allergies: "None",
+          medications: "",
+          iceNotes: "",
+          persistLocally: true,
+        },
+        preferences: {
+          sosCountdownSeconds: 5,
+          hapticsEnabled: true,
+          voiceEnabled: false,
+          countryRegion: "India",
+        },
+      },
+    };
+    const backupInput = screen.getByLabelText("Import JSON backup");
+    await user.upload(backupInput, new File([JSON.stringify(backup)], "backup.json", { type: "application/json" }));
+    expect(await screen.findByText("Backup restored to this device.")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("emergency-sos.profile.v1") ?? "null").profile.name).toBe("Alex Morgan");
+    expect(JSON.parse(localStorage.getItem("emergency-sos.preferences.v1") ?? "null")).toMatchObject({
+      sosCountdownSeconds: 5,
+      hapticsEnabled: true,
+      voiceEnabled: false,
+    });
+    expect(JSON.parse(localStorage.getItem("emergency-sos.contacts.v1") ?? "null").contacts).toEqual([]);
+
+    seedTrustedContact();
+    await user.upload(backupInput, new File(['{"format":"unsupported"}'], "invalid.json", { type: "application/json" }));
+    expect(await screen.findByText("This is not a supported Emergency SOS backup.")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("emergency-sos.contacts.v1") ?? "null").contacts).toHaveLength(1);
+  });
+
+  it("clears Emergency SOS local data only after confirmation", async () => {
+    seedTrustedContact();
+    localStorage.setItem("other-app.keep", "keep");
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Clear all local data" }));
+    expect(screen.getByRole("dialog", { name: "Clear all local data?" })).toBeInTheDocument();
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Clear all local data" }));
+
+    expect(localStorage.getItem("emergency-sos.contacts.v1")).toBeNull();
+    expect(localStorage.getItem("other-app.keep")).toBe("keep");
+    expect(screen.getByRole("status")).toHaveTextContent("All Emergency SOS data was cleared");
+  });
+
   it("limits the network indicator to ONLINE or OFFLINE", () => {
     const { container } = render(<App />);
     const indicator = () => container.querySelector(".network-banner");

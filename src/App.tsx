@@ -7,7 +7,8 @@ import { Bystander } from "./screens/Bystander";
 import { Contacts } from "./screens/Contacts";
 import { Dashboard } from "./screens/Dashboard";
 import { History } from "./screens/History";
-import { Profile, type UserProfile } from "./screens/Profile";
+import { Profile } from "./screens/Profile";
+import { loadProfile, type UserProfile } from "./services/profile";
 import { Settings } from "./screens/Settings";
 import { NearbyServices } from "./screens/NearbyServices";
 import { createId, loadAlerts, saveAlerts, transitionAlertStatus } from "./services/alerts";
@@ -32,12 +33,30 @@ const MIN_TEXT_ZOOM = 1;
 const MAX_TEXT_ZOOM = 1.3;
 const TEXT_ZOOM_STEP = 0.1;
 
+const screenHashes: Record<Screen, string> = {
+  Overview: "#overview",
+  "Nearby Services": "#nearby",
+  "Trusted contacts": "#contacts",
+  "Alert history": "#history",
+  "Bystander Mode": "#help-someone",
+  "Emergency actions": "#actions",
+  Profile: "#profile",
+  Settings: "#settings",
+};
+
+function screenFromHash(hash: string): Screen {
+  const entry = Object.entries(screenHashes).find(([, screenHash]) => screenHash === hash);
+  return entry ? entry[0] as Screen : "Overview";
+}
+
 function createEvent(type: AlertEvent["type"], message: string, timestamp = new Date().toISOString()): AlertEvent {
   return { id: createId("event"), type, timestamp, message };
 }
 
 export default function App() {
-  const [activeScreen, setActiveScreen] = useState<Screen>("Overview");
+  const [activeScreen, setActiveScreen] = useState<Screen>(() =>
+    typeof window === "undefined" ? "Overview" : screenFromHash(window.location.hash),
+  );
   const [notice, setNotice] = useState<Notice | null>(null);
   const [initialOfflineQueue] = useState(() => loadOfflineQueue());
   const [initialAlerts] = useState(() => {
@@ -68,11 +87,13 @@ export default function App() {
   const [storageWarning, setStorageWarning] = useState<string | null>(initialAlerts.warning);
   const [contactStorageWarning, setContactStorageWarning] = useState<string | null>(initialContacts.warning);
   const [requestingLocationAlertId, setRequestingLocationAlertId] = useState<string | null>(null);
-  const [profile, setProfile] = useState<UserProfile>({ name: "", phoneNumbers: [] });
+  const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
   const [liveLocation, setLiveLocation] = useState<AlertRecord["location"]>(null);
   const [liveLocationStatus, setLiveLocationStatus] = useState<LiveLocationStatus>("idle");
   const [liveLocationError, setLiveLocationError] = useState<string | null>(null);
   const [activationNotice, setActivationNotice] = useState<string | null>(null);
+  const [activationCountdown, setActivationCountdown] = useState<number | null>(null);
+  const completeSOSCountdownRef = useRef<() => void>(() => undefined);
   const [clock, setClock] = useState(Date.now());
 
   useEffect(() => {
@@ -86,6 +107,47 @@ export default function App() {
   const combinedStorageWarning = [storageWarning, contactStorageWarning].filter(Boolean).join(" ");
   const cooldownRemaining = Math.max(0, Math.min(SOS_COOLDOWN_MS, SOS_COOLDOWN_MS - (clock - lastActivationAtRef.current)));
   const syncEndpointAvailable = hasConfiguredSyncEndpoint(SOS_SYNC_ENDPOINT);
+  completeSOSCountdownRef.current = () => createLocalAlert({
+    origin: "self",
+    location: null,
+    locationState: "idle",
+    locationError: null,
+  });
+
+  useEffect(() => {
+    if (activationCountdown === null) return;
+    const timer = window.setTimeout(() => {
+      if (activationCountdown <= 1) {
+        setActivationCountdown(null);
+        completeSOSCountdownRef.current();
+      } else {
+        setActivationCountdown(activationCountdown - 1);
+      }
+    }, 1_000);
+    return () => window.clearTimeout(timer);
+  }, [activationCountdown]);
+
+  function navigateToScreen(screen: Screen) {
+    setActiveScreen(screen);
+    if (window.location.hash !== screenHashes[screen]) {
+      window.history.pushState(null, "", screenHashes[screen]);
+    }
+  }
+
+  useEffect(() => {
+    const syncScreenFromUrl = () => setActiveScreen(screenFromHash(window.location.hash));
+    window.addEventListener("popstate", syncScreenFromUrl);
+    window.addEventListener("hashchange", syncScreenFromUrl);
+    return () => {
+      window.removeEventListener("popstate", syncScreenFromUrl);
+      window.removeEventListener("hashchange", syncScreenFromUrl);
+    };
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    document.querySelector(".main-content")?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [activeScreen]);
 
   function showNotice(title: string, message: string) {
     setNotice({ title, message });
@@ -225,18 +287,20 @@ export default function App() {
             : syncEndpointAvailable
               ? "SOS record saved locally; sync is pending."
               : "SOS record saved locally.");
-    setActiveScreen("Overview");
+    navigateToScreen("Overview");
     if (!details.location && captureLocationIfMissing) void getAlertLocation(alert.id);
     return true;
   }
 
   function activateAlert() {
-    createLocalAlert({
-      origin: "self",
-      location: null,
-      locationState: "idle",
-      locationError: null,
-    });
+    if (activationCountdown !== null) return;
+    setActivationCountdown(3);
+    setActivationNotice("SOS starts in 3 seconds. Activate again to cancel.");
+  }
+
+  function cancelSOSCountdown() {
+    setActivationCountdown(null);
+    setActivationNotice("SOS countdown cancelled. No record was created.");
   }
 
   function createBystanderIncident(report: {
@@ -382,7 +446,7 @@ export default function App() {
   function renderScreen() {
     switch (activeScreen) {
       case "Trusted contacts":
-        return <Contacts contacts={contacts} onContactsChange={commitContacts} />;
+        return <Contacts contacts={contacts} liveLocation={liveLocation} onContactsChange={commitContacts} />;
       case "Alert history":
         return <History alerts={alerts} />;
       case "Bystander Mode":
@@ -403,7 +467,7 @@ export default function App() {
           isRequestingLocation={requestingLocationAlertId !== null}
         />;
       case "Nearby Services":
-        return <NearbyServices onLocation={setNearbyLocation} onNavigate={setActiveScreen} />;
+        return <NearbyServices onLocation={setNearbyLocation} onNavigate={navigateToScreen} />;
       default:
         return (
           <Dashboard
@@ -411,6 +475,7 @@ export default function App() {
             alerts={alerts}
             contacts={contacts}
             cooldownRemaining={cooldownRemaining}
+            activationCountdown={activationCountdown}
             liveLocation={liveLocation}
             liveLocationError={liveLocationError}
             liveLocationStatus={liveLocationStatus}
@@ -419,8 +484,9 @@ export default function App() {
             name={profile.name}
             notice={activationNotice}
             onActivate={activateAlert}
+            onCancelActivation={cancelSOSCountdown}
             onCancel={(id) => closeAlert(id, "CANCELLED")}
-            onNavigate={setActiveScreen}
+            onNavigate={navigateToScreen}
             onRequestLocation={getAlertLocation}
             onResolve={(id) => closeAlert(id, "RESOLVED")}
             onDismissNotice={() => setActivationNotice(null)}
@@ -433,7 +499,7 @@ export default function App() {
 
   return (
     <div className={`app-shell${textZoom > MIN_TEXT_ZOOM ? " app-shell--large-text" : ""}${highContrast ? " app-shell--high-contrast" : ""}`} style={appShellStyle}>
-      <Sidebar active={activeScreen} onNavigate={setActiveScreen} profileName={profile.name} />
+      <Sidebar active={activeScreen} onNavigate={navigateToScreen} profileName={profile.name} />
       <div className="app-main">
         <header className="topbar">
           <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{activeScreen}</strong></div>
@@ -444,7 +510,7 @@ export default function App() {
             </div>
             <button aria-label="Toggle high contrast" aria-pressed={highContrast} className="accessibility-toggle" onClick={() => setHighContrast((current) => !current)} type="button"><span aria-hidden="true">◐</span><span className="accessibility-toggle-label">Contrast</span></button>
             <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS records are saved locally. A configured same-origin endpoint may receive saved records; this app does not dispatch emergency services. GPS is requested only after an action. OpenStreetMap tile requests reveal the approximate viewed area; Nearby Services sends GPS coordinates to Overpass for searches and to OSRM only when requesting a route.")} type="button"><CircleHelp size={17} /><span>About</span></button>
-            <button aria-label="Open profile" className="topbar-profile" onClick={() => setActiveScreen("Profile")} type="button"><UserRound size={17} /><span className="topbar-profile-name">{profile.name || "Profile"}</span></button>
+            <button aria-label="Open profile" className="topbar-profile" onClick={() => navigateToScreen("Profile")} type="button"><UserRound size={17} /><span className="topbar-profile-name">{profile.name || "Profile"}</span></button>
           </div>
         </header>
         <main className="main-content">
@@ -504,7 +570,7 @@ export default function App() {
           <footer className="app-footer"><span>Emergency SOS <i>·</i> Local records</span><span>Browser GPS · session-only profile <b>♥</b></span></footer>
         </main>
       </div>
-      <MobileNavigation active={activeScreen} onNavigate={setActiveScreen} />
+      <MobileNavigation active={activeScreen} onNavigate={navigateToScreen} />
       {notice && (
         <Modal onClose={() => setNotice(null)} title={notice.title} eyebrow="APP INFO">
           <p className="modal-body-copy">{notice.message}</p>

@@ -56,7 +56,6 @@ export function Settings({
         </div>
       </section>
 
-      <div className="settings-footer">Emergency SOS <span>·</span> Local records</div>
       {notice && (
         <Modal onClose={() => setNotice(null)} title={notice.title} eyebrow="LOCATION INFO">
           <p className="modal-body-copy">{notice.message}</p>

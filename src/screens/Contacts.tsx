@@ -4,14 +4,15 @@ import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
 import { createId } from "../services/alerts";
 import { normalizeIndianPhone, validateContactName } from "../services/contacts";
-import type { Contact } from "../types";
+import type { AlertLocation, Contact } from "../types";
 
 type ContactsProps = {
   contacts: Contact[];
+  liveLocation: AlertLocation | null;
   onContactsChange: (contacts: Contact[]) => void;
 };
 
-export function Contacts({ contacts, onContactsChange }: ContactsProps) {
+export function Contacts({ contacts, liveLocation, onContactsChange }: ContactsProps) {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Contact | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Contact | null>(null);
@@ -63,10 +64,23 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
     onContactsChange(contacts.map((contact) => contact.id === contactId ? { ...contact, selectedForAlerts } : contact));
   }
 
+  function getShareLinks(phone: string) {
+    const coordinates = liveLocation
+      ? ` My location: https://maps.google.com/?q=${liveLocation.latitude},${liveLocation.longitude}`
+      : "";
+    const message = encodeURIComponent(`I may need help. Please contact me.${coordinates}`);
+    const internationalNumber = phone.replace(/\D/g, "");
+    return {
+      call: `tel:${phone.replace(/\s/g, "")}`,
+      sms: `sms:${phone.replace(/\s/g, "")}?body=${message}`,
+      whatsapp: `https://wa.me/${internationalNumber}?text=${message}`,
+    };
+  }
+
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">YOUR SUPPORT SYSTEM</div><h1>Trusted contacts</h1><p>Manage names and numbers for your trusted circle.</p></div>
+        <div><div className="eyebrow">YOUR SUPPORT SYSTEM</div><h1>Trusted contacts</h1><p>Manage names and numbers for your trusted circle. Indian mobile numbers with +91 are supported.</p></div>
         <button className="primary-button" onClick={() => openEditor()} type="button"><Plus size={17} /> Add contact</button>
       </header>
 
@@ -104,6 +118,9 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
                   <span><Check size={12} /> {contact.selectedForAlerts ? "Selected" : "Select for alerts"}</span>
                 </label>
                 <div className="contact-row-actions">
+                  <a aria-label={`Call ${contact.name}`} className="icon-button contact-share-button" href={getShareLinks(contact.phone).call}><span aria-hidden="true">☎</span></a>
+                  <a aria-label={`Text ${contact.name} with emergency details`} className="icon-button contact-share-button" href={getShareLinks(contact.phone).sms}><span aria-hidden="true">SMS</span></a>
+                  <a aria-label={`Share with ${contact.name} on WhatsApp`} className="icon-button contact-share-button" href={getShareLinks(contact.phone).whatsapp} rel="noreferrer" target="_blank"><span aria-hidden="true">WA</span></a>
                   <button aria-label={`Edit ${contact.name}`} className="icon-button" onClick={() => openEditor(contact)} type="button"><Pencil size={16} /></button>
                   <button aria-label={`Delete ${contact.name}`} className="icon-button icon-button--danger" onClick={() => setPendingDelete(contact)} type="button"><Trash2 size={16} /></button>
                 </div>
@@ -111,7 +128,7 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
             ))}
           </div>
         )}
-        <div className="demo-note"><span className="demo-note-star">✳</span> Contact details stay in browser storage; selecting a contact does not send an alert.</div>
+        <div className="demo-note"><span className="demo-note-star">✳</span> Calls and messages open your device’s apps for review; nothing is sent automatically. GPS coordinates are included when available.</div>
       </section>
 
       {editorOpen && (

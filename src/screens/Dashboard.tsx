@@ -9,6 +9,7 @@ import {
   Phone,
   ShieldCheck,
   Siren,
+  Sparkles,
   UsersRound,
 } from "lucide-react";
 import { ActiveAlertPanel } from "../components/ActiveAlertPanel";
@@ -25,6 +26,7 @@ type DashboardProps = {
   contacts: Contact[];
   activeAlert: AlertRecord | null;
   cooldownRemaining: number;
+  activationCountdown: number | null;
   liveLocation: AlertRecord["location"];
   liveLocationError: string | null;
   liveLocationStatus: LiveLocationStatus;
@@ -33,6 +35,7 @@ type DashboardProps = {
   name: string;
   notice: string | null;
   onActivate: () => void;
+  onCancelActivation: () => void;
   onCancel: (alertId: string) => void;
   onNavigate: (screen: Screen) => void;
   onRequestLocation: (alertId: string) => void;
@@ -45,6 +48,7 @@ export function Dashboard({
   contacts,
   activeAlert,
   cooldownRemaining,
+  activationCountdown,
   liveLocation,
   liveLocationError,
   liveLocationStatus,
@@ -53,6 +57,7 @@ export function Dashboard({
   name,
   notice,
   onActivate,
+  onCancelActivation,
   onCancel,
   onNavigate,
   onRequestLocation,
@@ -124,7 +129,7 @@ export function Dashboard({
       <header className="page-heading page-heading--dashboard">
         <div>
           <div className="eyebrow">{todayLabel} <span className="eyebrow-divider">/</span> YOUR SAFETY SPACE</div>
-          <h1>{name ? `${greeting}, ${name}` : "Your safety space"} <span className="wave">✦</span></h1>
+          <h1>{name ? `${greeting}, ${name}` : "Your safety space"} <Sparkles aria-hidden="true" className="wave" size={18} /></h1>
           <p>Manage your safety plan and location when you request it.</p>
         </div>
         <div className="heading-side-note"><span className="status-pulse" /> Personal SOS dashboard</div>
@@ -140,17 +145,17 @@ export function Dashboard({
         </div>
         <div className="sos-control-wrap">
           <button
-            aria-label={activeAlert ? "SOS alert is already active" : "Activate SOS"}
+            aria-label={activeAlert ? "SOS alert is already active" : activationCountdown !== null ? "Cancel SOS countdown" : "Activate SOS"}
             className={`sos-button ${activeAlert ? "sos-button--active" : ""}`}
-            disabled={Boolean(activeAlert) || cooldownRemaining > 0}
-            onClick={onActivate}
+            disabled={Boolean(activeAlert) || (cooldownRemaining > 0 && activationCountdown === null)}
+            onClick={activationCountdown !== null ? onCancelActivation : onActivate}
             type="button"
           >
-            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : cooldownRemaining > 0 ? `${Math.ceil(cooldownRemaining / 1_000)} SEC` : "ACTIVATE"}</small></span>
+            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : activationCountdown !== null ? `IN ${activationCountdown} SEC` : cooldownRemaining > 0 ? `${Math.ceil(cooldownRemaining / 1_000)} SEC` : "ACTIVATE"}</small></span>
           </button>
           <span className="sos-ring sos-ring--one" />
           <span className="sos-ring sos-ring--two" />
-          <span className="sos-caption"><span className="sos-caption-dot" /> {activeAlert ? "Local record active" : cooldownRemaining > 0 ? "Cooldown after last SOS" : "One tap · local SOS record"}</span>
+          <span aria-live="polite" className="sos-caption"><span className="sos-caption-dot" /> {activeAlert ? "Local record active" : activationCountdown !== null ? `Starting in ${activationCountdown}s · tap SOS to cancel` : cooldownRemaining > 0 ? "Cooldown after last SOS" : "3-second countdown · tap SOS to cancel"}</span>
         </div>
       </section>
 
@@ -220,7 +225,7 @@ export function Dashboard({
             <span className="card-overline">LOCAL SOS STATUS</span>
             <span className="demo-tag">ON DEVICE</span>
           </div>
-          <div className={`safety-status ${activeAlert ? "safety-status--active" : ""}`}><span className="safety-status-dot" />{activeAlert ? "Emergency active" : "No active SOS"}</div>
+          <div aria-live="polite" className={`safety-status ${activeAlert ? "safety-status--active" : ""}`}><span className="safety-status-dot" />{activeAlert ? "Emergency active" : "No active SOS"}</div>
           <div className="safety-footer safety-footer--spaced"><span>Saved alert records</span><strong>{alerts.length}</strong></div>
           <div className="safety-footer"><span>Current location</span><strong>{locationAvailability}</strong></div>
         </article>

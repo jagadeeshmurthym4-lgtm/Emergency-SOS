@@ -48,7 +48,7 @@ export function Sidebar({ active, onNavigate, profileName = "" }: NavigationProp
       <nav aria-label="Main navigation" className="sidebar-nav">
         {navigation.map(({ label, icon: Icon }) => (
           <button
-            aria-label={label === "Bystander Mode" ? "Help Someone - Bystander Mode" : label}
+            aria-label={label === "Bystander Mode" ? "Help someone - Bystander Mode" : label}
             aria-current={active === label ? "page" : undefined}
             className={`nav-item ${active === label ? "is-active" : ""}`}
             key={label}
@@ -56,7 +56,7 @@ export function Sidebar({ active, onNavigate, profileName = "" }: NavigationProp
             type="button"
           >
             <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
-            <span>{label === "Bystander Mode" ? "Help Someone" : label}</span>
+            <span>{label === "Bystander Mode" ? "Help someone" : label}</span>
             {label === "Overview" && <span className="nav-live-dot" />}
           </button>
         ))}
@@ -81,7 +81,7 @@ export function MobileNavigation({ active, onNavigate }: NavigationProps) {
       {mobileItems.map(({ label, icon: Icon }) => (
         <button
           aria-current={active === label ? "page" : undefined}
-          aria-label={label === "Bystander Mode" ? "Help Someone - Bystander Mode" : label}
+          aria-label={label === "Bystander Mode" ? "Help someone - Bystander Mode" : label}
           className={`mobile-nav-item ${active === label ? "is-active" : ""}`}
           key={label}
           onClick={() => onNavigate(label)}

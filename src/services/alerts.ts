@@ -17,6 +17,9 @@ const eventTypes = new Set<AlertEventType>([
   "location_unavailable",
   "alert_cancelled",
   "alert_resolved",
+  "bystander_reported",
+  "offline_queued",
+  "offline_reconciled",
 ]);
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -59,7 +62,7 @@ export function loadAlerts(storage?: StorageLike): AlertLoadResult {
       return { alerts: [], warning: "Saved alert history was invalid and has been ignored." };
     }
 
-    const alerts = parsed.alerts.map(parseAlert);
+    const alerts = parsed.alerts.map(parseAlertRecord);
     if (alerts.some((alert) => alert === null)) {
       return { alerts: [], warning: "Saved alert history was invalid and has been ignored." };
     }
@@ -145,7 +148,8 @@ function parseEvent(value: unknown): AlertEvent | null {
   };
 }
 
-function parseAlert(value: unknown): AlertRecord | null {
+export function parseAlertRecord(value: unknown): AlertRecord | null {
+  const incidentTypes = new Set(["accident", "medical", "other"]);
   if (
     !isObject(value) ||
     typeof value.id !== "string" ||
@@ -156,6 +160,10 @@ function parseAlert(value: unknown): AlertRecord | null {
     typeof value.locationState !== "string" ||
     !locationStates.has(value.locationState) ||
     !(value.locationError === null || typeof value.locationError === "string") ||
+    (value.origin !== undefined && value.origin !== "self" && value.origin !== "bystander") ||
+    (value.incidentType !== undefined && (typeof value.incidentType !== "string" || !incidentTypes.has(value.incidentType))) ||
+    (value.incidentNotes !== undefined && (typeof value.incidentNotes !== "string" || value.incidentNotes.length > 500)) ||
+    (value.origin === "bystander" && (typeof value.incidentType !== "string" || !incidentTypes.has(value.incidentType))) ||
     !Array.isArray(value.events)
   ) {
     return null;
@@ -173,6 +181,9 @@ function parseAlert(value: unknown): AlertRecord | null {
     id: value.id,
     activatedAt: value.activatedAt,
     status: value.status as AlertRecord["status"],
+    origin: value.origin === "bystander" ? "bystander" : "self",
+    ...(value.incidentType ? { incidentType: value.incidentType as AlertRecord["incidentType"] } : {}),
+    ...(typeof value.incidentNotes === "string" ? { incidentNotes: value.incidentNotes } : {}),
     location,
     locationState: value.locationState as LocationState,
     locationError: value.locationError,

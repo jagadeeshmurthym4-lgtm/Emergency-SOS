@@ -7,6 +7,9 @@ export const eventLabels: Record<AlertEventType, string> = {
   location_unavailable: "Location unavailable",
   alert_cancelled: "Alert cancelled",
   alert_resolved: "Alert resolved",
+  bystander_reported: "Bystander incident recorded",
+  offline_queued: "Saved to offline queue",
+  offline_reconciled: "Offline record reconciled locally",
 };
 
 export function formatTimestamp(timestamp: string): string {

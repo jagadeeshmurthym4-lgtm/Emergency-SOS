@@ -3,11 +3,13 @@ import type { PointerEvent } from "react";
 import { LocateFixed, Minus, Plus } from "lucide-react";
 import type { AlertLocation } from "../types";
 import type { LiveLocationStatus } from "../services/geolocation";
+import type { ResponderSimulation } from "../services/responderSimulation";
 
 type WorldMapProps = {
   location: AlertLocation | null;
   status: LiveLocationStatus;
   statusMessage: string | null;
+  simulation: ResponderSimulation | null;
 };
 
 type Point = { x: number; y: number };
@@ -27,7 +29,7 @@ function project(latitude: number, longitude: number, zoom: number): Point {
   };
 }
 
-export function WorldMap({ location, status, statusMessage }: WorldMapProps) {
+export function WorldMap({ location, status, statusMessage, simulation }: WorldMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const hasCenteredOnLocation = useRef(false);
@@ -75,7 +77,7 @@ export function WorldMap({ location, status, statusMessage }: WorldMapProps) {
       for (let tileX = minTileX; tileX <= maxTileX; tileX += 1) {
         const wrappedX = ((tileX % 2 ** zoom) + 2 ** zoom) % 2 ** zoom;
         result.push({
-          key: `${zoom}/${wrappedX}/${tileY}`,
+          key: `${zoom}/${tileX}/${tileY}`,
           url: `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${tileY}.png`,
           left: tileX * TILE_SIZE - left,
           top: tileY * TILE_SIZE - top,
@@ -91,6 +93,16 @@ export function WorldMap({ location, status, statusMessage }: WorldMapProps) {
     markerX += markerX < dimensions.width / 2 ? worldSize : -worldSize;
   }
   const markerY = marker ? marker.y - (center.y - dimensions.height / 2) : 0;
+  const toScreenPoint = (point: AlertLocation) => {
+    const projected = project(point.latitude, point.longitude, zoom);
+    let x = projected.x - (center.x - dimensions.width / 2);
+    if (Math.abs(x - dimensions.width / 2) > worldSize / 2) {
+      x += x < dimensions.width / 2 ? worldSize : -worldSize;
+    }
+    return { x, y: projected.y - (center.y - dimensions.height / 2) };
+  };
+  const simulatedRoute = simulation?.route.map(toScreenPoint) ?? [];
+  const simulatedPosition = simulation ? toScreenPoint(simulation.position) : null;
 
   function changeZoom(nextZoom: number) {
     const boundedZoom = Math.max(2, Math.min(18, nextZoom));
@@ -147,6 +159,14 @@ export function WorldMap({ location, status, statusMessage }: WorldMapProps) {
             style={{ left: tile.left, top: tile.top }}
           />
         ))}
+        {simulatedRoute.length > 1 && (
+          <svg aria-hidden="true" className="world-map-route-layer" height={dimensions.height} width={dimensions.width}>
+            <polyline
+              className="world-map-simulated-route"
+              points={simulatedRoute.map((point) => `${point.x},${point.y}`).join(" ")}
+            />
+          </svg>
+        )}
         {location && marker && markerX >= -24 && markerX <= dimensions.width + 24 && markerY >= -24 && markerY <= dimensions.height + 24 && (
           <div
             aria-label={`${status === "available" ? "Your current GPS location" : "Last known GPS location"}, accuracy ${Math.round(location.accuracy)} metres`}
@@ -154,6 +174,17 @@ export function WorldMap({ location, status, statusMessage }: WorldMapProps) {
             role="img"
             style={{ left: markerX, top: markerY }}
             title={`GPS accuracy ±${Math.round(location.accuracy)} m`}
+          >
+            <span />
+          </div>
+        )}
+        {simulation && simulatedPosition && simulatedPosition.x >= -24 && simulatedPosition.x <= dimensions.width + 24 && simulatedPosition.y >= -24 && simulatedPosition.y <= dimensions.height + 24 && (
+          <div
+            aria-label={`Simulated responder location, ${simulation.stage}, demo only`}
+            className="world-map-marker world-map-marker--responder"
+            role="img"
+            style={{ left: simulatedPosition.x, top: simulatedPosition.y }}
+            title="Simulated responder · demo only"
           >
             <span />
           </div>

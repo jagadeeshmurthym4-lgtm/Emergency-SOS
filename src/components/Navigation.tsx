@@ -1,6 +1,7 @@
 import {
   Activity,
   ClipboardList,
+  HeartHandshake,
   LayoutDashboard,
   PhoneCall,
   Settings,
@@ -15,6 +16,7 @@ const navigation: { label: Screen; icon: LucideIcon }[] = [
   { label: "Overview", icon: LayoutDashboard },
   { label: "Trusted contacts", icon: UsersRound },
   { label: "Alert history", icon: ClipboardList },
+  { label: "Bystander Mode", icon: HeartHandshake },
   { label: "Emergency actions", icon: PhoneCall },
   { label: "Profile", icon: UserRound },
   { label: "Settings", icon: Settings },
@@ -44,7 +46,7 @@ export function Sidebar({ active, onNavigate, profileName = "" }: NavigationProp
       <nav aria-label="Main navigation" className="sidebar-nav">
         {navigation.map(({ label, icon: Icon }) => (
           <button
-            aria-label={label}
+            aria-label={label === "Bystander Mode" ? "Help Someone - Bystander Mode" : label}
             aria-current={active === label ? "page" : undefined}
             className={`nav-item ${active === label ? "is-active" : ""}`}
             key={label}
@@ -52,7 +54,7 @@ export function Sidebar({ active, onNavigate, profileName = "" }: NavigationProp
             type="button"
           >
             <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
-            <span>{label}</span>
+            <span>{label === "Bystander Mode" ? "Help Someone" : label}</span>
             {label === "Overview" && <span className="nav-live-dot" />}
           </button>
         ))}
@@ -77,13 +79,14 @@ export function MobileNavigation({ active, onNavigate }: NavigationProps) {
       {mobileItems.map(({ label, icon: Icon }) => (
         <button
           aria-current={active === label ? "page" : undefined}
+          aria-label={label === "Bystander Mode" ? "Help Someone - Bystander Mode" : label}
           className={`mobile-nav-item ${active === label ? "is-active" : ""}`}
           key={label}
           onClick={() => onNavigate(label)}
           type="button"
         >
           <Icon aria-hidden="true" size={19} strokeWidth={1.8} />
-          <span>{label === "Trusted contacts" ? "Contacts" : label === "Emergency actions" ? "Actions" : label === "Alert history" ? "History" : label}</span>
+          <span>{label === "Trusted contacts" ? "Contacts" : label === "Emergency actions" ? "Actions" : label === "Alert history" ? "History" : label === "Bystander Mode" ? "Help" : label}</span>
         </button>
       ))}
       <button

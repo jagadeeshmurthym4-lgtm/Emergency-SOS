@@ -32,7 +32,7 @@ export function History({ alerts }: { alerts: AlertRecord[] }) {
             <div className="history-list">
               {sortedAlerts.map((alert) => (
                 <article className="history-row" key={alert.id}>
-                  <div className="history-activity"><span className="history-icon"><Siren size={18} /></span><div><strong>Emergency SOS</strong><span>Local record · {alert.id}</span></div></div>
+                  <div className="history-activity"><span className="history-icon"><Siren size={18} /></span><div><strong>{alert.origin === "bystander" ? "Bystander incident" : "Emergency SOS"}</strong><span>{alert.origin === "bystander" && alert.incidentType ? `${incidentLabel(alert.incidentType)} · ` : ""}Local record · {alert.id}</span></div></div>
                   <div className="history-date"><strong>{formatTimestamp(alert.activatedAt)}</strong><span>{alert.events.length} {alert.events.length === 1 ? "event" : "events"}</span></div>
                   <div className="history-location">
                     {alert.location ? <><MapPin size={14} /><span>{alert.location.latitude.toFixed(5)}, {alert.location.longitude.toFixed(5)}</span></> : <span className="history-no-location">No location captured</span>}
@@ -52,7 +52,9 @@ export function History({ alerts }: { alerts: AlertRecord[] }) {
           <div className="alert-detail-grid">
             <div><span>Alert ID</span><strong><code>{selected.id}</code></strong></div>
             <div><span>Status</span><strong><span className={`status-badge status-badge--${selected.status.toLowerCase()}`}>{selected.status}</span></strong></div>
-            <div className="alert-detail-location"><span>SOS initiated</span><strong>{formatTimestamp(selected.activatedAt)}</strong></div>
+            <div className="alert-detail-location"><span>{selected.origin === "bystander" ? "Report created" : "SOS initiated"}</span><strong>{formatTimestamp(selected.activatedAt)}</strong></div>
+            {selected.origin === "bystander" && selected.incidentType && <div><span>Incident type</span><strong>{incidentLabel(selected.incidentType)}</strong></div>}
+            {selected.origin === "bystander" && selected.incidentNotes && <div className="alert-detail-notes"><span>Incident notes</span><p>{selected.incidentNotes}</p></div>}
             {selected.location && (
               <div className="alert-detail-location">
                 <span>Captured location · accuracy ±{Math.round(selected.location.accuracy)} m</span>
@@ -63,10 +65,14 @@ export function History({ alerts }: { alerts: AlertRecord[] }) {
             )}
           </div>
           <div className="history-detail-timeline"><span className="card-overline">EMERGENCY TIMELINE</span><EventTimeline events={selected.events} /></div>
-          <p className="modal-body-copy">This is a local record only. SOS, location and status updates are not delivered to contacts or emergency services.</p>
+          <p className="modal-body-copy">This record is saved locally. SOS, location and status updates do not notify contacts or emergency services.</p>
           <div className="modal-actions"><button className="primary-button" onClick={() => setSelected(null)} type="button">Done</button></div>
         </Modal>
       )}
     </div>
   );
+}
+
+function incidentLabel(incidentType: NonNullable<AlertRecord["incidentType"]>): string {
+  return incidentType === "medical" ? "Medical emergency" : incidentType === "accident" ? "Accident" : "Other emergency";
 }

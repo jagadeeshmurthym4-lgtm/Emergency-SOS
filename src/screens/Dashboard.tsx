@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
   Clock3,
   Check,
+  HeartHandshake,
   Phone,
   ShieldCheck,
   Siren,
@@ -12,10 +13,11 @@ import {
 import { ActiveAlertPanel } from "../components/ActiveAlertPanel";
 import { Avatar } from "../components/Avatar";
 import { EventTimeline, formatTimestamp } from "../components/EventTimeline";
-import { Modal } from "../components/Modal";
+import { VoiceControls } from "../components/VoiceControls";
 import { WorldMap } from "../components/WorldMap";
 import type { AlertRecord, Contact, LocationState, Screen } from "../types";
 import type { LiveLocationStatus } from "../services/geolocation";
+import { advanceResponderSimulation, createResponderSimulation, type ResponderSimulation } from "../services/responderSimulation";
 
 type DashboardProps = {
   alerts: AlertRecord[];
@@ -56,7 +58,7 @@ export function Dashboard({
   onResolve,
   onDismissNotice,
 }: DashboardProps) {
-  const [confirmActivation, setConfirmActivation] = useState(false);
+  const [responderSimulation, setResponderSimulation] = useState<ResponderSimulation | null>(null);
   const now = new Date();
   const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
   const todayLabel = new Intl.DateTimeFormat("en-IN", {
@@ -79,6 +81,38 @@ export function Dashboard({
     error: "Unavailable",
     unsupported: "Unsupported",
   }[locationState];
+
+  useEffect(() => {
+    if (!activeAlert) setResponderSimulation(null);
+  }, [activeAlert]);
+
+  useEffect(() => {
+    if (!responderSimulation || responderSimulation.stage === "arrived") return;
+    const timer = window.setInterval(() => {
+      setResponderSimulation((current) => current
+        ? advanceResponderSimulation(current)
+        : current);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [responderSimulation?.stage, responderSimulation?.startedAt]);
+
+  function startResponderDemo() {
+    if (!activeAlert || !liveLocation) return;
+    setResponderSimulation(createResponderSimulation(liveLocation));
+  }
+
+  const responderStatus = responderSimulation
+    ? responderSimulation.stage === "assigned"
+      ? "Assigned"
+      : responderSimulation.stage === "on-the-way"
+        ? "On the way"
+        : "Arrived"
+    : "Not started";
+  const responderEta = responderSimulation?.stage === "arrived"
+    ? "Arrived"
+    : responderSimulation
+      ? `00:${String(responderSimulation.etaSeconds).padStart(2, "0")}`
+      : "—";
 
   return (
     <div className="screen-stack">
@@ -104,20 +138,56 @@ export function Dashboard({
             aria-label={activeAlert ? "SOS alert is already active" : "Activate SOS"}
             className={`sos-button ${activeAlert ? "sos-button--active" : ""}`}
             disabled={Boolean(activeAlert) || cooldownRemaining > 0}
-            onClick={() => setConfirmActivation(true)}
+            onClick={onActivate}
             type="button"
           >
             <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : cooldownRemaining > 0 ? `${Math.ceil(cooldownRemaining / 1_000)} SEC` : "ACTIVATE"}</small></span>
           </button>
           <span className="sos-ring sos-ring--one" />
           <span className="sos-ring sos-ring--two" />
-          <span className="sos-caption"><span className="sos-caption-dot" /> {activeAlert ? "Local record active" : cooldownRemaining > 0 ? "Cooldown after last SOS" : "Confirmation required"}</span>
+          <span className="sos-caption"><span className="sos-caption-dot" /> {activeAlert ? "Local record active" : cooldownRemaining > 0 ? "Cooldown after last SOS" : "One tap · local SOS record"}</span>
         </div>
       </section>
 
       {notice && <div className="activation-notice" role="status"><span>{notice}</span><button aria-label="Dismiss SOS status" onClick={onDismissNotice} type="button">Dismiss</button></div>}
 
-      <WorldMap location={liveLocation} status={liveLocationStatus} statusMessage={liveLocationError} />
+      <VoiceControls
+        activeAlertId={activeAlert?.id ?? null}
+        cooldownRemaining={cooldownRemaining}
+        location={liveLocation}
+        locationStatus={liveLocationStatus}
+        onActivate={onActivate}
+        onCancel={onCancel}
+        onNavigate={onNavigate}
+      />
+
+      <section aria-label="Simulated responder tracking" className="surface-card responder-tracking">
+        <div>
+          <span className="card-overline">SIMULATION ONLY · NO REAL DISPATCH</span>
+          <h2>Responder tracking demo</h2>
+          <p>Generated route and movement near your GPS position. It does not represent an emergency service.</p>
+        </div>
+        <div className="responder-tracking-status" aria-live="polite">
+          <span><strong>Status</strong>{responderStatus}</span>
+          <span><strong>Simulated ETA</strong>{responderEta}</span>
+        </div>
+        <button
+          className="secondary-button responder-start-button"
+          disabled={!activeAlert || !liveLocation}
+          onClick={startResponderDemo}
+          type="button"
+        >
+          {responderSimulation?.stage === "arrived" ? "Restart simulation" : responderSimulation ? "Restart simulation" : "Start simulated response"}
+        </button>
+        {!liveLocation && <p className="responder-requirement">Allow GPS access and activate a local record to start the demo.</p>}
+      </section>
+
+      <WorldMap
+        location={liveLocation ?? activeAlert?.location ?? null}
+        simulation={responderSimulation}
+        status={liveLocationStatus}
+        statusMessage={liveLocationError}
+      />
 
       {activeAlert && (
         <ActiveAlertPanel
@@ -162,7 +232,7 @@ export function Dashboard({
             <button aria-label="View alert history" className="text-icon-button" onClick={() => onNavigate("Alert history")} type="button"><ArrowUpRight size={17} /></button>
           </div>
           <div className="stat-value">{alerts.length === 0 ? "No alert records" : `${alerts.length} local ${alerts.length === 1 ? "record" : "records"}`}</div>
-          <p className="card-subtext">Saved on this device only</p>
+          <p className="card-subtext">Saved on this device</p>
           <div className="activity-mini"><span className="activity-mini-icon"><Clock3 size={14} /></span><span>{activeAlert ? "An SOS record is currently active" : "No emergency is active"}</span></div>
         </article>
       </section>
@@ -214,18 +284,8 @@ export function Dashboard({
         <div className="quick-actions-label"><span className="card-overline">QUICK ACTIONS</span><span>Plan ahead, feel prepared.</span></div>
         <button className="quick-action" onClick={() => onNavigate("Emergency actions")} type="button"><span className="quick-action-icon quick-action-icon--red"><Phone size={17} /></span><span>Emergency numbers</span><ArrowRight size={15} /></button>
         <button className="quick-action" onClick={() => onNavigate("Trusted contacts")} type="button"><span className="quick-action-icon quick-action-icon--violet"><UsersRound size={17} /></span><span>Update your circle</span><ArrowRight size={15} /></button>
+        <button className="quick-action quick-action--bystander" onClick={() => onNavigate("Bystander Mode")} type="button"><span className="quick-action-icon quick-action-icon--red"><HeartHandshake size={17} /></span><span>Help someone</span><ArrowRight size={15} /></button>
       </section>
-
-      {confirmActivation && (
-        <Modal onClose={() => setConfirmActivation(false)} title="Activate local SOS?" eyebrow="CONFIRM EMERGENCY RECORD">
-          <div className="sos-confirmation-note"><Siren size={20} /><span>This creates an active record on this device only.</span></div>
-          <p className="modal-body-copy">This creates an on-device record only; it will not place an emergency call or contact anyone. You can request browser location separately after activation.</p>
-          <div className="modal-actions">
-            <button className="secondary-button" onClick={() => setConfirmActivation(false)} type="button">Go back</button>
-            <button className="danger-button" onClick={() => { onActivate(); setConfirmActivation(false); }} type="button">Confirm SOS</button>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

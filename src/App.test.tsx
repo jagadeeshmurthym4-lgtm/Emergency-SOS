@@ -18,9 +18,7 @@ function installGeolocation() {
 
 async function activateSos(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Activate SOS" }));
-  const confirmation = within(screen.getByRole("dialog"));
-  expect(confirmation.getByText(/device only/i)).toBeInTheDocument();
-  await user.click(confirmation.getByRole("button", { name: "Confirm SOS" }));
+  expect(screen.getByRole("region", { name: "Active emergency" })).toBeInTheDocument();
 }
 
 async function openContacts(user: ReturnType<typeof userEvent.setup>) {
@@ -78,6 +76,7 @@ describe("Emergency SOS UI", () => {
     watchPosition.mockReset();
     watchPosition.mockReturnValue(1);
     clearWatch.mockReset();
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
     installGeolocation();
   });
 
@@ -117,8 +116,8 @@ describe("Emergency SOS UI", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("dashboard watches your position while the site is open");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Understood" }));
 
-    await user.click(mobileNavigation.getByRole("button", { name: "Actions", hidden: true }));
-    expect(mobileNavigation.getByRole("button", { name: "Actions", hidden: true })).toHaveAttribute("aria-current", "page");
+    await user.click(mobileNavigation.getByRole("button", { name: "Emergency actions", hidden: true }));
+    expect(mobileNavigation.getByRole("button", { name: "Emergency actions", hidden: true })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { name: "Emergency actions" })).toBeInTheDocument();
   });
 
@@ -163,23 +162,143 @@ describe("Emergency SOS UI", () => {
     expect(clearWatch).toHaveBeenCalled();
   });
 
-  it("does not activate SOS until the user confirms", async () => {
+  it("activates a local SOS record with one tap", async () => {
     const user = userEvent.setup();
     render(<App />);
 
+    expect(screen.getByText("ONLINE")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Activate SOS" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Activate local SOS?");
-    expect(screen.getByRole("dialog")).toHaveTextContent("will not place an emergency call");
-    expect(localStorage.getItem("emergency-sos.alerts.v1")).toBeNull();
+    expect(screen.getByRole("region", { name: "Active emergency" })).toBeInTheDocument();
+    const savedAlerts = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts;
+    expect(savedAlerts).toHaveLength(1);
+    expect(savedAlerts[0].events.some((event: { type: string }) => event.type === "offline_queued")).toBe(false);
+    expect(JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null").items).toHaveLength(1);
+    expect(screen.getByRole("region", { name: /Pending local records/ })).toHaveTextContent("PENDING · LOCAL ONLY");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Go back" }));
-    expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+  it("keeps an offline SOS record pending locally after reconnect without an endpoint", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByText("OFFLINE MODE")).toBeInTheDocument();
+    await activateSos(user);
+    const onPosition = watchPosition.mock.calls[0]?.[0];
+    act(() => onPosition?.(successfulPosition(37.775, -122.419, 8)));
+    const queued = JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null");
+    expect(queued.items).toHaveLength(1);
+    expect(queued.items[0].alert.events.some((event: { type: string }) => event.type === "offline_queued")).toBe(true);
+    expect(queued.items[0].alert.location).toMatchObject({ latitude: 37.775, longitude: -122.419, accuracy: 8 });
+    expect(screen.getByRole("region", { name: "Active emergency" }).textContent?.toLowerCase()).toContain("no contacts or emergency services were contacted");
+
+    act(() => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+      window.dispatchEvent(new Event("online"));
+    });
+
+    expect(JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null").items).toHaveLength(1);
+    const pendingRegion = screen.getByRole("region", { name: /Pending local records/ });
+    expect(within(pendingRegion).getByText(/No same-origin sync endpoint is configured/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Active emergency" })).toHaveTextContent("Offline record reconciled locally");
+  });
+
+  it("queues the active record and latest GPS snapshot when connectivity is interrupted", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const onPosition = watchPosition.mock.calls[0]?.[0];
+    act(() => onPosition?.(successfulPosition()));
+    await activateSos(user);
+
+    act(() => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+      window.dispatchEvent(new Event("offline"));
+    });
+
+    const queued = JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null");
+    expect(queued.items).toHaveLength(1);
+    expect(queued.items[0].alert.location).toMatchObject({ latitude: 37.7749, longitude: -122.4194 });
+    expect(queued.items[0].alert.events.some((event: { type: string }) => event.type === "offline_queued")).toBe(true);
+    expect(screen.getByText("OFFLINE MODE")).toBeInTheDocument();
+  });
+
+  it("reports an offline queue write failure without claiming successful queuing", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    const originalSetItem = Storage.prototype.setItem;
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation((key, value) => {
+      if (key === "emergency-sos.offline-queue.v1") throw new DOMException("Quota exceeded", "QuotaExceededError");
+      originalSetItem.call(localStorage, key, value);
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    try {
+      await activateSos(user);
+
+      expect(screen.getByText(/pending local copy could not be saved\. No network attempt was made/i)).toBeInTheDocument();
+      const savedAlerts = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts;
+      expect(savedAlerts).toHaveLength(1);
+      expect(savedAlerts[0].events.some((event: { type: string }) => event.type === "offline_queued")).toBe(false);
+      expect(localStorage.getItem("emergency-sos.offline-queue.v1")).toBeNull();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it("shows simulated responder tracking only after GPS and a local SOS are available", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const onPosition = watchPosition.mock.calls[0]?.[0];
+    act(() => onPosition?.(successfulPosition()));
+    await activateSos(user);
+    await user.click(screen.getByRole("button", { name: "Start simulated response" }));
+
+    expect(screen.getByRole("region", { name: "Simulated responder tracking" })).toHaveTextContent("Assigned");
+    expect(screen.getByRole("img", { name: /Simulated responder location, assigned, demo only/ })).toBeInTheDocument();
+  });
+
+  it("captures and saves a bystander incident without contacting anyone", async () => {
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition()));
+    const user = userEvent.setup();
+    render(<App />);
+    const navigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    await user.click(navigation.getByRole("button", { name: "Help Someone - Bystander Mode" }));
+    await user.selectOptions(screen.getByLabelText("What happened?"), "medical");
+    await user.type(screen.getByLabelText(/Incident notes/), "Person needs first aid");
+    await user.click(screen.getByRole("button", { name: "Capture incident location" }));
+    expect(await screen.findByText(/37\.77490, -122\.41940/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save incident locally" }));
+
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
+    expect(stored.alerts[0]).toMatchObject({
+      origin: "bystander",
+      incidentType: "medical",
+      incidentNotes: "Person needs first aid",
+      location: { latitude: 37.7749, longitude: -122.4194 },
+    });
+    expect(screen.getByRole("region", { name: "Active emergency" })).toHaveTextContent("BYSTANDER REPORT");
+    expect(screen.getByRole("region", { name: "Active emergency" })).toHaveTextContent("No call was placed");
+    await user.click(navigation.getByRole("button", { name: "Alert history" }));
+    expect(screen.getByText("Bystander incident")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `View details for alert ${stored.alerts[0].id}` }));
+    expect(within(screen.getByRole("dialog")).getByText("Person needs first aid")).toBeInTheDocument();
+  });
+
+  it("provides large-text and high-contrast controls", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "Toggle large text" }));
+    await user.click(screen.getByRole("button", { name: "Toggle high contrast" }));
+
+    expect(container.querySelector(".app-shell")).toHaveClass("app-shell--large-text", "app-shell--high-contrast");
+    expect(screen.getByRole("button", { name: "Toggle large text" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Toggle high contrast" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("traps keyboard focus in dialogs and restores it when closed", async () => {
     const user = userEvent.setup();
     render(<App />);
-    const trigger = screen.getByRole("button", { name: "Activate SOS" });
+    const trigger = screen.getByRole("button", { name: "About Emergency SOS" });
     await user.click(trigger);
     const dialog = screen.getByRole("dialog");
     const focusable = dialog.querySelectorAll<HTMLElement>("button, a[href]");
@@ -194,7 +313,7 @@ describe("Emergency SOS UI", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("activates a timestamped unique local alert only after confirmation", async () => {
+  it("activates a timestamped unique local alert with one tap", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -210,7 +329,7 @@ describe("Emergency SOS UI", () => {
     expect(Number.isNaN(Date.parse(alert.activatedAt))).toBe(false);
     expect(alert.events[0].timestamp).toBe(alert.activatedAt);
     expect(alert.events[0].type).toBe("sos_initiated");
-    expect(screen.getByText(/This is a local SOS record\. No call was placed/)).toBeInTheDocument();
+    expect(screen.getByText(/This is a local record\. No call was placed/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Recent alert history" })).toHaveTextContent("ACTIVE");
   });
 
@@ -301,7 +420,6 @@ describe("Emergency SOS UI", () => {
     try {
       render(<App />);
       fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm SOS" }));
       fireEvent.click(screen.getByRole("button", { name: "Cancel active alert" }));
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
 
@@ -334,14 +452,12 @@ describe("Emergency SOS UI", () => {
     try {
       render(<App />);
       fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm SOS" }));
       const firstId = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts[0].id;
 
       fireEvent.click(screen.getByRole("button", { name: "Cancel active alert" }));
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
       act(() => vi.advanceTimersByTime(30_000));
       fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm SOS" }));
       const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
       expect(stored.alerts[1].id).not.toBe(firstId);
     } finally {
@@ -354,9 +470,6 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     render(<App />);
     await activateSos(user);
-
-    expect(getCurrentPosition).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Get current location" }));
 
     expect(getCurrentPosition).toHaveBeenCalledWith(
       expect.any(Function),
@@ -383,7 +496,6 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     render(<App />);
     await activateSos(user);
-    await user.click(screen.getByRole("button", { name: "Get current location" }));
 
     const currentLocation = within(screen.getByRole("region", { name: "Current location" }));
     expect(currentLocation.getByText(/Location permission was denied/)).toBeInTheDocument();
@@ -398,7 +510,6 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     render(<App />);
     await activateSos(user);
-    await user.click(screen.getByRole("button", { name: "Get current location" }));
 
     expect(within(screen.getByRole("region", { name: "Current location" })).getByText(/Location lookup timed out/)).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Active emergency" })).getByText("Location unavailable")).toBeInTheDocument();
@@ -409,7 +520,6 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     render(<App />);
     await activateSos(user);
-    await user.click(screen.getByRole("button", { name: "Get current location" }));
 
     expect(within(screen.getByRole("region", { name: "Current location" })).getByText(/does not support location access/)).toBeInTheDocument();
     expect(getCurrentPosition).not.toHaveBeenCalled();
@@ -421,7 +531,6 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     const view = render(<App />);
     await activateSos(user);
-    await user.click(screen.getByRole("button", { name: "Get current location" }));
     const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
     const alertId = stored.alerts[0].id;
     view.unmount();
@@ -566,7 +675,6 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     render(<App />);
     await activateSos(user);
-    await user.click(screen.getByRole("button", { name: "Get current location" }));
     await user.click(screen.getByRole("button", { name: "Cancel active alert" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
     const alertId = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts[0].id;
@@ -584,7 +692,7 @@ describe("Emergency SOS UI", () => {
     expect(within(details.getByRole("list", { name: "Emergency timeline" })).getByText("Location captured")).toBeInTheDocument();
     expect(within(details.getByRole("list", { name: "Emergency timeline" })).getByText("Alert cancelled")).toBeInTheDocument();
     expect(details.getByRole("link", { name: /open in google maps/i })).toBeInTheDocument();
-    expect(details.getByText(/SOS, location and status updates are not delivered/)).toBeInTheDocument();
+    expect(details.getByText(/SOS, location and status updates do not notify contacts or emergency services/)).toBeInTheDocument();
     const timelineLabels = within(details.getByRole("list", { name: "Emergency timeline" }))
       .getAllByRole("listitem")
       .map((item) => item.textContent ?? "");

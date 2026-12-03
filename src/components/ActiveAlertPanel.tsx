@@ -20,22 +20,25 @@ export function ActiveAlertPanel({
   onResolve,
 }: ActiveAlertPanelProps) {
   const [confirmation, setConfirmation] = useState<"cancel" | "resolve" | null>(null);
+  const isBystanderReport = alert.origin === "bystander";
 
   return (
     <section aria-label="Active emergency" className="active-emergency-card">
       <div className="active-emergency-heading">
         <div className="active-emergency-icon"><AlertTriangle size={20} /></div>
-        <div className="active-emergency-title"><span>ACTIVE EMERGENCY · THIS DEVICE ONLY</span><h2>Local SOS is active</h2></div>
+        <div className="active-emergency-title"><span>{isBystanderReport ? "BYSTANDER REPORT · THIS DEVICE ONLY" : "ACTIVE EMERGENCY · THIS DEVICE ONLY"}</span><h2>{isBystanderReport ? "Local incident is active" : "Local SOS is active"}</h2></div>
         <span className="status-badge status-badge--active">ACTIVE</span>
       </div>
-      <p className="active-emergency-disclaimer">This is a local SOS record. No call was placed and no contacts or emergency services were contacted.</p>
+      <p className="active-emergency-disclaimer">This is a local record. No call was placed and no contacts or emergency services were contacted.</p>
       <div className="active-alert-meta">
         <div><span>Alert ID</span><code>{alert.id}</code></div>
         <div><span>Started</span><time dateTime={alert.activatedAt}>{formatTimestamp(alert.activatedAt)}</time></div>
+        {isBystanderReport && alert.incidentType && <div><span>Incident type</span><strong>{incidentLabel(alert.incidentType)}</strong></div>}
+        {isBystanderReport && alert.incidentNotes && <div className="active-alert-notes"><span>Incident notes</span><p>{alert.incidentNotes}</p></div>}
       </div>
 
       <section aria-label="Current location" className="location-panel">
-        <div className="location-panel-heading"><span className="location-panel-icon"><MapPin size={17} /></span><div><strong>Current location</strong><span>Only requested when you press the button below.</span></div></div>
+        <div className="location-panel-heading"><span className="location-panel-icon"><MapPin size={17} /></span><div><strong>{isBystanderReport ? "Incident location" : "Current location"}</strong><span>Browser GPS is requested when needed; you can refresh it below.</span></div></div>
         {isRequestingLocation ? (
           <div aria-live="polite" className="location-state location-state--loading"><span className="loading-spinner" /> Requesting browser location permission…</div>
         ) : (
@@ -61,7 +64,7 @@ export function ActiveAlertPanel({
         )}
         {!isRequestingLocation && (
           <button className="secondary-button location-request-button" disabled={alert.status !== "ACTIVE"} onClick={() => onRequestLocation(alert.id)} type="button">
-            <MapPin size={15} /> {alert.location ? "Refresh location" : "Get current location"}
+            <MapPin size={15} /> {alert.location ? "Refresh location" : isBystanderReport ? "Capture incident location" : "Get current location"}
           </button>
         )}
       </section>
@@ -105,4 +108,8 @@ export function ActiveAlertPanel({
       )}
     </section>
   );
+}
+
+function incidentLabel(incidentType: NonNullable<AlertRecord["incidentType"]>): string {
+  return incidentType === "medical" ? "Medical emergency" : incidentType === "accident" ? "Accident" : "Other emergency";
 }

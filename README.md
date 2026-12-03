@@ -47,6 +47,17 @@ npm run dev
 
 Open the local URL printed by Vite. `.env` is ignored by Git; `.env.example` contains placeholders only. The client can be developed without server credentials. Browser geolocation requires a secure context (localhost is treated as secure by browsers) and user permission. Map tiles require network access.
 
+### Install and use offline
+
+The production build includes a web app manifest and a service worker that caches the app shell and its built JavaScript, CSS, and static assets. Serve the built `dist/` directory over HTTPS (or localhost), open the app once while online, and then:
+
+- **Android:** In a supported browser such as Chrome, open the browser menu and choose **Install app** or **Add to Home screen**.
+- **Desktop:** In a supported browser such as Chrome or Edge, use the install icon in the address bar or the browser's **Install Emergency SOS** menu item.
+
+The installed app can reopen its previously cached interface offline. An SOS can be activated without a network connection; its record and any available GPS snapshot are saved in this browser's local storage and shown as pending. When connectivity returns, synchronization is attempted only if a same-origin `VITE_SOS_SYNC_ENDPOINT` was configured at build time. Requests carry an idempotency key, and a pending record remains local unless that endpoint acknowledges it. No endpoint is configured by default.
+
+Offline use has limits: browser storage can be cleared or unavailable, GPS depends on device/browser support and permission, and OpenStreetMap tiles and other remote services are not guaranteed offline. A local record or endpoint acknowledgement does not contact emergency services or contacts, dispatch help, or send SMS. If the cached application shell is unavailable, the offline fallback page explains how to reach local emergency services but cannot create or send an SOS. Service worker updates are activated by the browser after the current app sessions release the previous worker.
+
 ### Configuration
 
 | Variable | Use | Default / handling |

@@ -135,7 +135,7 @@ export function Settings({
         <div className="section-title-row"><div><span className="card-overline">PERMISSIONS</span><h2>Location access</h2></div><span className={`permission-pill permission-pill--${locationState ?? "idle"}`}><span /> {permissionLabel}</span></div>
         <div className="setting-row setting-row--static">
           <div className="setting-icon setting-icon--blue"><MapPin size={18} /></div>
-        <div className="setting-copy"><strong>Browser GPS</strong><span>GPS is requested only after you choose a location action or activate SOS. Nearby Services keeps its location in page memory.</span></div>
+        <div className="setting-copy"><strong>Browser GPS</strong><span>GPS is requested only after you choose a location action or activate SOS. Nearby services keeps its location in page memory.</span></div>
         <button className="secondary-button secondary-button--small" onClick={() => setNotice({ title: "Location and map privacy", message: "GPS is requested only after you choose to use your location or activate SOS. The standard OpenStreetMap tile service can see the approximate map area you view and your network address. Nearby searches send your coordinates to Overpass; route requests send your origin and selected destination coordinates to OSRM. Nearby location is kept in memory only, while a GPS snapshot added to SOS or bystander records is saved with that record on this device." })} type="button">Learn more</button>
         </div>
         <div className="setting-row setting-row--static">

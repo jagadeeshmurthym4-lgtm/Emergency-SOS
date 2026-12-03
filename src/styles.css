@@ -17,6 +17,13 @@
   --surface: #fff;
 }
 
+@media (forced-colors: active) {
+  :where(button, input, select, textarea, a, [tabindex]):focus-visible {
+    outline: 2px solid CanvasText !important;
+    outline-offset: 3px;
+  }
+}
+
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100vh; }
 button, input { font: inherit; }
@@ -1015,7 +1022,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .app-shell .contact-row-tags { grid-area: tags; }
   .app-shell .contact-selection { grid-area: selection; justify-self: end; }
   .app-shell .contact-row-actions { grid-area: actions; justify-content: flex-start; gap: 2px; }
-  .app-shell .contact-row-actions .icon-button { width: 40px; min-width: 40px; }
+  .app-shell .contact-row-actions .icon-button { width: 48px; min-width: 48px; }
 }
 
 @media (max-width: 620px) {
@@ -1102,6 +1109,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   }
   .app-shell .number-grid { grid-template-columns: 1fr; }
   .app-shell .contact-row { grid-template-columns: 35px minmax(0, 1fr) max-content; }
-  .app-shell .contact-row-actions .icon-button { width: 40px; min-width: 40px; }
+  .app-shell .contact-row-actions .icon-button { width: 48px; min-width: 48px; }
   .app-shell .mobile-nav-item span { font-size: calc(14px * var(--text-zoom, 1)) !important; }
 }

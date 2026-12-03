@@ -153,8 +153,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    document.querySelector(".main-content")?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    const mainContent = document.querySelector<HTMLElement>(".main-content");
+    if (mainContent) mainContent.scrollTop = 0;
   }, [activeScreen]);
 
   function showNotice(title: string, message: string) {
@@ -566,13 +568,18 @@ export default function App() {
   }
 
   const appShellStyle: AppShellStyle = { "--text-zoom": textZoom };
+  const activeScreenLabel = activeScreen === "Nearby Services"
+    ? "Nearby services"
+    : activeScreen === "Bystander Mode"
+      ? "Help someone"
+      : activeScreen;
 
   return (
     <div className={`app-shell${textZoom > MIN_TEXT_ZOOM ? " app-shell--large-text" : ""}${highContrast ? " app-shell--high-contrast" : ""}`} style={appShellStyle}>
       <Sidebar active={activeScreen} onNavigate={navigateToScreen} profileName={profile.name} />
       <div className="app-main">
         <header className="topbar">
-          <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{activeScreen}</strong></div>
+          <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{activeScreenLabel}</strong></div>
           <div className="topbar-actions">
             <div aria-label="Text size controls" className="text-zoom-controls" role="group">
               <button aria-label="Decrease text size" className="accessibility-toggle" disabled={textZoom <= MIN_TEXT_ZOOM} onClick={() => changeTextZoom(-1)} type="button">A−</button>

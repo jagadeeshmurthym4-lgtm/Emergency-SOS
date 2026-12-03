@@ -98,7 +98,6 @@ export function Dashboard({
           <span className="sos-kicker"><span className="sos-kicker-dot" /> YOUR PERSONAL SAFETY PLAN</span>
           <h2>Help is one tap<br />away.</h2>
           <p>Create a local emergency record. It will not place a call or notify anyone.</p>
-          <span className="demo-pill demo-pill--on-dark">SMS UNAVAILABLE · NO MESSAGE SENT</span>
         </div>
         <div className="sos-control-wrap">
           <button
@@ -153,7 +152,7 @@ export function Dashboard({
           <div className="avatar-stack">
             {selectedContacts.slice(0, 3).map((contact) => <Avatar key={contact.id} name={contact.name} small />)}
             {selectedContacts.length === 0 && <span className="avatar avatar--more">0</span>}
-            <span className="avatar-stack-label">{selectedContacts.length === 0 ? "No recipients selected" : "Alert recipients · not notified"}</span>
+            <span className="avatar-stack-label">{selectedContacts.length === 0 ? "No recipients selected" : "Selected contacts"}</span>
           </div>
         </article>
         <article className="surface-card stat-card activity-stat">
@@ -184,7 +183,7 @@ export function Dashboard({
             ))}
             {selectedContacts.length === 0 && <p className="selected-contacts-empty">No contacts selected for future alerts. Choose them in Trusted contacts.</p>}
           </div>
-          <div className="demo-note"><span className="demo-note-star">✳</span> These contacts are saved locally. SMS is disabled, so they will not receive a message.</div>
+          <div className="demo-note"><span className="demo-note-star">✳</span> These contacts are saved locally and are not contacted by the app.</div>
         </article>
 
         <article className="surface-card activity-card">
@@ -207,7 +206,7 @@ export function Dashboard({
               ))}
             </div>
           )}
-          <div className="activity-card-footer"><span>Stored locally · SMS unavailable</span></div>
+          <div className="activity-card-footer"><span>Stored locally</span></div>
         </article>
       </section>
 
@@ -220,7 +219,7 @@ export function Dashboard({
       {confirmActivation && (
         <Modal onClose={() => setConfirmActivation(false)} title="Activate local SOS?" eyebrow="CONFIRM EMERGENCY RECORD">
           <div className="sos-confirmation-note"><Siren size={20} /><span>This creates an active record on this device only.</span></div>
-          <p className="modal-body-copy">It will not place an emergency call or send SMS, WhatsApp, or notifications to your contacts. You can request browser location separately after activation.</p>
+          <p className="modal-body-copy">This creates an on-device record only; it will not place an emergency call or contact anyone. You can request browser location separately after activation.</p>
           <div className="modal-actions">
             <button className="secondary-button" onClick={() => setConfirmActivation(false)} type="button">Go back</button>
             <button className="danger-button" onClick={() => { onActivate(); setConfirmActivation(false); }} type="button">Confirm SOS</button>

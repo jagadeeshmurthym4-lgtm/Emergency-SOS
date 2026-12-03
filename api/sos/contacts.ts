@@ -198,7 +198,7 @@ export default async function handler(request: Request, response: Response): Pro
           phone: maskPhone(body.phone),
           status: "active",
         },
-        message: "Contact saved. No SMS was sent during setup.",
+        message: "Contact saved.",
       });
       return;
     } catch {

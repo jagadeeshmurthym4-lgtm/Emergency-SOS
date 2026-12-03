@@ -66,7 +66,7 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">YOUR SUPPORT SYSTEM <span className="eyebrow-divider">/</span> STORED ON THIS DEVICE</div><h1>Trusted contacts</h1><p>Manage your private on-device circle. SMS is unavailable and contacts are never sent a message.</p></div>
+        <div><div className="eyebrow">YOUR SUPPORT SYSTEM <span className="eyebrow-divider">/</span> STORED ON THIS DEVICE</div><h1>Trusted contacts</h1><p>Manage your private on-device circle. Contact details remain in this browser and are not sent by the app.</p></div>
         <button className="primary-button" onClick={() => openEditor()} type="button"><Plus size={17} /> Add contact</button>
       </header>
 
@@ -112,12 +112,12 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
             ))}
           </div>
         )}
-        <div className="demo-note"><span className="demo-note-star">✳</span> These contacts and selections remain on this device. SMS is disabled and no contact will be messaged.</div>
+        <div className="demo-note"><span className="demo-note-star">✳</span> These contacts and selections remain on this device and are not shared by the app.</div>
       </section>
 
       <section className="contact-tip">
         <div className="contact-tip-icon"><ShieldCheck size={17} /></div>
-        <div><strong>Choose your circle with care</strong><span>Your contacts are stored locally only and are not shared with a messaging service.</span></div>
+        <div><strong>Choose your circle with care</strong><span>Your contacts are stored locally only and the app does not contact them.</span></div>
       </section>
 
       {editorOpen && (

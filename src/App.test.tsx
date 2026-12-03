@@ -112,7 +112,7 @@ describe("Emergency SOS UI", () => {
     expect(localStorage.getItem("emergency-sos.profile.v1")).toBeNull();
 
     await user.click(mobileNavigation.getByRole("button", { name: "Settings", hidden: true }));
-    expect(screen.getByRole("heading", { name: "SMS is unavailable" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Learn more" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("dashboard watches your position while the site is open");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Understood" }));
@@ -129,11 +129,25 @@ describe("Emergency SOS UI", () => {
     expect(screen.queryByLabelText(/Your current GPS location/)).not.toBeInTheDocument();
   });
 
-  it("does not expose sign-in or SMS send controls", () => {
+  it("does not expose authentication or messaging status UI on any screen", async () => {
+    const user = userEvent.setup();
     render(<App />);
-    expect(screen.queryByRole("button", { name: /sign in|sign up|send.*sms/i })).not.toBeInTheDocument();
-    expect(screen.queryByText("Prepare secure messaging")).not.toBeInTheDocument();
-    expect(screen.getByText(/SMS is disabled and unavailable/)).toBeInTheDocument();
+    const expectNoMessagingUi = () => {
+      expect(screen.queryByRole("button", { name: /sign in|sign up|send.*message/i })).not.toBeInTheDocument();
+      expect(screen.queryByText("Prepare secure messaging")).not.toBeInTheDocument();
+      expect(screen.queryByText(/SMS|text message|messaging status/i)).not.toBeInTheDocument();
+    };
+    const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+
+    expectNoMessagingUi();
+    for (const screenName of ["Trusted contacts", "Alert history", "Emergency actions", "Settings"]) {
+      await user.click(mainNavigation.getByRole("button", { name: screenName }));
+      expectNoMessagingUi();
+    }
+
+    const mobileNavigation = within(screen.getByRole("navigation", { name: "Mobile navigation", hidden: true }));
+    await user.click(mobileNavigation.getByRole("button", { name: "Profile", hidden: true }));
+    expectNoMessagingUi();
   });
 
   it("updates the map marker as browser GPS position changes", () => {
@@ -196,7 +210,7 @@ describe("Emergency SOS UI", () => {
     expect(Number.isNaN(Date.parse(alert.activatedAt))).toBe(false);
     expect(alert.events[0].timestamp).toBe(alert.activatedAt);
     expect(alert.events[0].type).toBe("sos_initiated");
-    expect(screen.getByText(/This local SOS record has not placed a call/)).toBeInTheDocument();
+    expect(screen.getByText(/This is a local SOS record\. No call was placed/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Recent alert history" })).toHaveTextContent("ACTIVE");
   });
 
@@ -519,12 +533,12 @@ describe("Emergency SOS UI", () => {
     expect(stored.contacts.find((contact: { name: string }) => contact.name === "Riya Sharma").selectedForAlerts).toBe(true);
     await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Overview" }));
     expect(screen.getByText("Riya Sharma")).toBeInTheDocument();
-    expect(screen.getByText("Alert recipients · not notified")).toBeInTheDocument();
+    expect(screen.getByText("Selected contacts")).toBeInTheDocument();
 
     view.unmount();
     render(<App />);
     expect(screen.getByText("Riya Sharma")).toBeInTheDocument();
-    expect(screen.getByText("Alert recipients · not notified")).toBeInTheDocument();
+    expect(screen.getByText("Selected contacts")).toBeInTheDocument();
   });
 
   it("deletes a contact only after confirmation and preserves alert history", async () => {

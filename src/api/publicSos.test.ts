@@ -846,7 +846,7 @@ describe("public SOS serverless API", () => {
     expect(call.result.statusCode).toBe(201);
     expect(call.result.body).toMatchObject({
       recipient: { id: recipientId, name: "Trusted contact", phone: "•••• 3210", status: "active" },
-      message: "Contact saved. No SMS was sent during setup.",
+      message: "Contact saved.",
     });
     expect(mocks.rpc).toHaveBeenCalledWith("create_emergency_sos_recipient", expect.objectContaining({
       p_owner_id: ownerId,

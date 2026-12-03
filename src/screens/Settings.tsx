@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CircleCheck, LockKeyhole, MapPin, MessageSquareOff, ShieldCheck } from "lucide-react";
+import { LockKeyhole, MapPin, ShieldCheck } from "lucide-react";
 import { Modal } from "../components/Modal";
 import type { LocationState } from "../types";
 import type { LiveLocationStatus } from "../services/geolocation";
@@ -37,7 +37,7 @@ export function Settings({
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">PRIVACY & PERMISSIONS</div><h1>Settings</h1><p>Review location and messaging availability.</p></div>
+        <div><div className="eyebrow">PRIVACY & PERMISSIONS</div><h1>Settings</h1><p>Review location access and app settings.</p></div>
       </header>
 
       <section className="surface-card settings-card">
@@ -49,21 +49,12 @@ export function Settings({
         </div>
         <div className="setting-row setting-row--static">
           <div className="setting-icon setting-icon--green"><LockKeyhole size={18} /></div>
-          <div className="setting-copy"><strong>Map privacy</strong><span>Map images come from OpenStreetMap. Your location is not included in SOS messages.</span></div>
+          <div className="setting-copy"><strong>Map privacy</strong><span>Map images come from OpenStreetMap. Your location is not sent by the app.</span></div>
           <ShieldCheck className="setting-confirm-icon" size={18} />
         </div>
       </section>
 
-      <section className="surface-card settings-card">
-        <div className="section-title-row"><div><span className="card-overline">MESSAGING</span><h2>SMS is unavailable</h2></div></div>
-        <div className="setting-row setting-row--static">
-          <div className="setting-icon setting-icon--orange"><MessageSquareOff size={18} /></div>
-          <div className="setting-copy"><strong>SMS disabled</strong><span>This submission cannot send SMS. SOS activation never claims that a text was queued or delivered.</span></div>
-          <CircleCheck className="setting-confirm-icon" size={18} />
-        </div>
-      </section>
-
-      <div className="settings-footer">Emergency SOS <span>·</span> Local records <span>·</span> SMS unavailable</div>
+      <div className="settings-footer">Emergency SOS <span>·</span> Local records</div>
       {notice && (
         <Modal onClose={() => setNotice(null)} title={notice.title} eyebrow="LOCATION INFO">
           <p className="modal-body-copy">{notice.message}</p>

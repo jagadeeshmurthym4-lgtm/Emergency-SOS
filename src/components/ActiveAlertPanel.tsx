@@ -28,7 +28,7 @@ export function ActiveAlertPanel({
         <div className="active-emergency-title"><span>ACTIVE EMERGENCY · THIS DEVICE ONLY</span><h2>Local SOS is active</h2></div>
         <span className="status-badge status-badge--active">ACTIVE</span>
       </div>
-      <p className="active-emergency-disclaimer">This local SOS record has not placed a call or sent notifications. SMS is unavailable and disabled; no message has been sent.</p>
+      <p className="active-emergency-disclaimer">This is a local SOS record. No call was placed and no contacts or emergency services were contacted.</p>
       <div className="active-alert-meta">
         <div><span>Alert ID</span><code>{alert.id}</code></div>
         <div><span>Started</span><time dateTime={alert.activatedAt}>{formatTimestamp(alert.activatedAt)}</time></div>

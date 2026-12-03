@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Flame, HeartPulse, Info, MessageSquareOff, Phone, Shield, Siren, UsersRound } from "lucide-react";
+import { Flame, HeartPulse, Info, Phone, Shield, Siren, UsersRound } from "lucide-react";
 import { Modal } from "../components/Modal";
 
 const services = [
@@ -37,12 +37,6 @@ export function Actions() {
           ))}
         </div>
         <div className="number-disclaimer"><Info size={15} /><span>Availability depends on your network and region. Selecting a number never places a call automatically; you must confirm before your device opens its calling interface.</span></div>
-      </section>
-
-      <section className="surface-card sms-unavailable-card">
-        <div className="number-icon number-icon--orange"><MessageSquareOff size={20} /></div>
-        <div><span className="card-overline">MESSAGING STATUS</span><h2>SMS is unavailable</h2><p>SMS sending is disabled for this submission. The app will not send or claim delivery of a text.</p></div>
-        <span className="sms-disabled-label">Disabled</span>
       </section>
 
       <section className="surface-card action-plan-card">

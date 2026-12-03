@@ -100,11 +100,11 @@ export default function App() {
         id: createId("event"),
         type: "sos_initiated",
         timestamp: activatedAt,
-        message: "SOS activated as a local record on this device. No call or notification was sent.",
+        message: "SOS activated as a local record on this device.",
       }],
     };
     commitAlerts([...alertsRef.current, alert]);
-    setActivationNotice("SOS record created on this device. SMS is disabled; no one was notified.");
+    setActivationNotice("SOS record created on this device. No contacts or emergency services were contacted.");
   }
 
   function closeAlert(alertId: string, status: "CANCELLED" | "RESOLVED") {
@@ -112,8 +112,8 @@ export default function App() {
     if (!alert || alert.status !== "ACTIVE") return;
     const eventType = status === "CANCELLED" ? "alert_cancelled" : "alert_resolved";
     const message = status === "CANCELLED"
-      ? "The local SOS record was cancelled. No notification was sent."
-      : "The local SOS record was marked resolved. No notification was sent.";
+      ? "The local SOS record was cancelled."
+      : "The local SOS record was marked resolved.";
     updateAlert(alertId, (alert) => {
       return transitionAlertStatus(alert, status, createEvent(eventType, message));
     });
@@ -213,18 +213,17 @@ export default function App() {
         <header className="topbar">
           <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{activeScreen}</strong></div>
           <div className="topbar-actions">
-            <span className="sms-disabled-label">SMS disabled</span>
-            <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS creates a local record only and does not contact anyone. SMS is unavailable and disabled for this submission. Live GPS is requested by your browser while the app is open; OpenStreetMap provides map tiles, and your profile details stay only in this page's memory.")} type="button"><CircleHelp size={17} /><span>About</span></button>
+            <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS creates a local record only and does not contact anyone. Live GPS is requested by your browser while the app is open; OpenStreetMap provides map tiles, and your profile details stay only in this page's memory.")} type="button"><CircleHelp size={17} /><span>About</span></button>
             <button aria-label="Open profile" className="topbar-profile" onClick={() => setActiveScreen("Profile")} type="button"><UserRound size={17} /><span className="topbar-profile-name">{profile.name || "Profile"}</span></button>
           </div>
         </header>
         <main className="main-content">
           <div className={`submission-banner ${combinedStorageWarning ? "submission-banner--warning" : ""}`} role={combinedStorageWarning ? "alert" : "status"}>
-            <strong>{combinedStorageWarning ? "LOCAL STORAGE NOTICE" : "SOS READY · SMS UNAVAILABLE"}</strong>
-            <span>{combinedStorageWarning || "SOS records and trusted contacts are stored only in this browser. SMS is disabled and unavailable; no message will be sent or reported as delivered."}</span>
+            <strong>{combinedStorageWarning ? "LOCAL STORAGE NOTICE" : "SOS READY"}</strong>
+            <span>{combinedStorageWarning || "SOS records and trusted contacts are stored only in this browser."}</span>
           </div>
           {renderScreen()}
-          <footer className="app-footer"><span>Emergency SOS <i>·</i> Local records · SMS unavailable</span><span>Browser GPS · session-only profile <b>♥</b></span></footer>
+          <footer className="app-footer"><span>Emergency SOS <i>·</i> Local records</span><span>Browser GPS · session-only profile <b>♥</b></span></footer>
         </main>
       </div>
       <MobileNavigation active={activeScreen} onNavigate={setActiveScreen} />

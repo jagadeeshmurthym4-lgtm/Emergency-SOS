@@ -131,7 +131,7 @@ export function Dashboard({
         <div className="sos-copy">
           <span className="sos-kicker"><span className="sos-kicker-dot" /> YOUR PERSONAL SAFETY PLAN</span>
           <h2>Help is one tap<br />away.</h2>
-          <p>Create a local emergency record. It will not place a call or notify anyone.</p>
+          <p>Start an SOS record. GPS is included when available.</p>
         </div>
         <div className="sos-control-wrap">
           <button
@@ -163,9 +163,9 @@ export function Dashboard({
 
       <section aria-label="Simulated responder tracking" className="surface-card responder-tracking">
         <div>
-          <span className="card-overline">SIMULATION ONLY · NO REAL DISPATCH</span>
+          <span className="card-overline">SIMULATED RESPONDER</span>
           <h2>Responder tracking demo</h2>
-          <p>Generated route and movement near your GPS position. It does not represent an emergency service.</p>
+          <p>Illustrative route and movement based on your GPS position.</p>
         </div>
         <div className="responder-tracking-status" aria-live="polite">
           <span><strong>Status</strong>{responderStatus}</span>
@@ -207,7 +207,6 @@ export function Dashboard({
             <span className="demo-tag">ON DEVICE</span>
           </div>
           <div className={`safety-status ${activeAlert ? "safety-status--active" : ""}`}><span className="safety-status-dot" />{activeAlert ? "Emergency active" : "No active SOS"}</div>
-          <p className="card-subtext">No live monitoring or contact delivery</p>
           <div className="safety-footer safety-footer--spaced"><span>Saved alert records</span><strong>{alerts.length}</strong></div>
           <div className="safety-footer"><span>Current location</span><strong>{locationAvailability}</strong></div>
         </article>
@@ -218,7 +217,7 @@ export function Dashboard({
             <button aria-label="View trusted contacts" className="text-icon-button" onClick={() => onNavigate("Trusted contacts")} type="button"><ArrowUpRight size={17} /></button>
           </div>
           <div className="stat-value">{contacts.length}<span> people</span></div>
-          <p className="card-subtext">{selectedContacts.length} local-only contact selections</p>
+          <p className="card-subtext">{selectedContacts.length} selected</p>
           <div className="avatar-stack">
             {selectedContacts.slice(0, 3).map((contact) => <Avatar key={contact.id} name={contact.name} small />)}
             {selectedContacts.length === 0 && <span className="avatar avatar--more">0</span>}
@@ -251,9 +250,8 @@ export function Dashboard({
                 <span className="selected-for-alerts-badge"><Check size={12} /> Selected</span>
               </div>
             ))}
-            {selectedContacts.length === 0 && <p className="selected-contacts-empty">No contacts selected for future alerts. Choose them in Trusted contacts.</p>}
+            {selectedContacts.length === 0 && <p className="selected-contacts-empty">Add people to your trusted circle.</p>}
           </div>
-          <div className="demo-note"><span className="demo-note-star">✳</span> These contacts are saved locally and are not contacted by the app.</div>
         </article>
 
         <article className="surface-card activity-card">
@@ -264,7 +262,7 @@ export function Dashboard({
           {recentEvents.length > 0 ? (
             <EventTimeline events={recentEvents.map(({ event }) => event)} />
           ) : (
-            <p className="no-events-copy">SOS and location events will appear here after you initiate them.</p>
+            <p className="no-events-copy">Saved SOS and location events will appear here.</p>
           )}
           {recentAlerts.length > 0 && (
             <div aria-label="Recent alert history" className="dashboard-recent-alerts" role="region">

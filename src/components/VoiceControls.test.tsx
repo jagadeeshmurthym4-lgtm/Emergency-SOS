@@ -72,14 +72,13 @@ describe("voice-first emergency controls", () => {
     await user.click(screen.getByRole("button", { name: "Start voice command" }));
     act(() => emitTranscript(recognitions[0]!, "activate SOS"));
     expect(onActivate).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toHaveTextContent("say confirm SOS");
-    expect(screen.getByRole("status")).toHaveTextContent("Spoken guidance is unavailable");
+    expect(screen.getByRole("status")).toHaveTextContent("Say confirm SOS to activate.");
 
     act(() => recognitions[0]!.onend?.());
     await user.click(screen.getByRole("button", { name: "Start voice command" }));
     act(() => emitTranscript(recognitions[1]!, "confirm SOS"));
     expect(onActivate).toHaveBeenCalledOnce();
-    expect(screen.getByRole("status")).toHaveTextContent("No one was contacted");
+    expect(screen.getByRole("status")).toHaveTextContent("SOS record activated.");
   });
 
   it("keeps touch controls available when speech recognition is unsupported", () => {
@@ -97,7 +96,7 @@ describe("voice-first emergency controls", () => {
       />,
     );
 
-    expect(screen.getByText(/Voice recognition unavailable; use touch controls/)).toBeInTheDocument();
-    expect(screen.getByText(/SOS and Help Someone remain available by touch/)).toBeInTheDocument();
+    expect(screen.getByText(/Voice recognition unavailable\. Use touch controls\./)).toBeInTheDocument();
+    expect(screen.getByText(/Use the microphone for voice commands or the touch controls/)).toBeInTheDocument();
   });
 });

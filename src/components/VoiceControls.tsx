@@ -43,10 +43,8 @@ export function VoiceControls({
   }
 
   function announce(message: string) {
-    const spoken = speakGuidance(message);
-    setStatus(spoken
-      ? message
-      : `${message} Spoken guidance is unavailable; read the on-screen feedback.`);
+    speakGuidance(message);
+    setStatus(message);
   }
 
   function handleTranscript(transcript: string) {
@@ -57,7 +55,7 @@ export function VoiceControls({
       if (command === "confirm sos" || command === "confirm activation") {
         setPending(null);
         onActivate();
-        announce("SOS record activated on this device. No one was contacted.");
+        announce("SOS record activated.");
         return;
       }
       if (command === "cancel" || command === "stop") {
@@ -65,7 +63,7 @@ export function VoiceControls({
         announce("SOS activation cancelled.");
         return;
       }
-      announce("To confirm, say confirm SOS. To stop, say cancel.");
+      announce("Say confirm SOS to continue, or cancel.");
       return;
     }
 
@@ -75,9 +73,9 @@ export function VoiceControls({
         setPending(null);
         if (alertId) {
           onCancel(alertId);
-          announce("The local SOS record was cancelled.");
+          announce("SOS record cancelled.");
         } else {
-          announce("There is no active SOS record to cancel.");
+          announce("No active SOS record.");
         }
         return;
       }
@@ -92,12 +90,12 @@ export function VoiceControls({
 
     if (command.includes("activate sos") || command === "sos") {
       if (activeAlertId) {
-        announce("An SOS record is already active on this device.");
+        announce("An SOS record is already active.");
       } else if (cooldownRemaining > 0) {
         announce(`Please wait ${Math.ceil(cooldownRemaining / 1_000)} seconds before creating another record.`);
       } else {
         setPending("activate");
-        announce("To activate a local SOS record, say confirm SOS. No one will be contacted.");
+        announce("Say confirm SOS to activate.");
       }
       return;
     }
@@ -107,7 +105,7 @@ export function VoiceControls({
         announce("There is no active SOS record to cancel.");
       } else {
         setPending("cancel");
-        announce("To cancel the local SOS record, say confirm cancel SOS.");
+        announce("Say confirm cancel SOS to cancel.");
       }
       return;
     }
@@ -135,7 +133,7 @@ export function VoiceControls({
 
   function startListening() {
     if (!Recognition) {
-      announce("Voice recognition is unavailable. Use the on-screen controls.");
+      announce("Voice recognition unavailable. Use touch controls.");
       return;
     }
 
@@ -151,8 +149,8 @@ export function VoiceControls({
       recognition.onerror = (event) => {
         setPending(null);
         setStatus(event.error === "not-allowed"
-          ? "Microphone permission was denied. Use the on-screen controls."
-          : "Voice input stopped. Use the on-screen controls.");
+          ? "Microphone permission denied. Use touch controls."
+          : "Voice input stopped. Use touch controls.");
       };
       recognition.onend = () => {
         setListening(false);
@@ -165,7 +163,7 @@ export function VoiceControls({
     } catch {
       recognitionRef.current = null;
       setListening(false);
-      setStatus("Voice input could not start. Use the on-screen controls.");
+      setStatus("Voice input could not start. Use touch controls.");
     }
   }
 
@@ -174,7 +172,7 @@ export function VoiceControls({
       <div className="voice-controls-copy">
         <span className="card-overline">VOICE & ACCESSIBILITY</span>
         <h2>Hands-free help</h2>
-        <p>Voice commands need microphone permission. SOS and Help Someone remain available by touch.</p>
+        <p>Use the microphone for voice commands or the touch controls.</p>
         <p className="voice-command-list">Try: “Activate SOS”, “Cancel SOS”, “Help Someone”, or “Where am I”.</p>
       </div>
       <div className="voice-controls-actions">
@@ -184,7 +182,7 @@ export function VoiceControls({
             {listening ? "Listening…" : "Start voice command"}
           </button>
         ) : (
-          <div className="voice-fallback"><AudioLines size={17} /> Voice recognition unavailable; use touch controls.</div>
+          <div className="voice-fallback"><AudioLines size={17} /> Voice recognition unavailable. Use touch controls.</div>
         )}
         {status && <p aria-live="polite" className="voice-feedback" role="status">{status}</p>}
         {pendingAction && <p className="voice-confirmation-hint">Voice confirmation pending: {pendingAction === "activate" ? "confirm SOS" : "confirm cancel SOS"}.</p>}

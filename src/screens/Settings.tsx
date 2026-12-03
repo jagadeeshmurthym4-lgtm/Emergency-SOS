@@ -44,12 +44,12 @@ export function Settings({
         <div className="section-title-row"><div><span className="card-overline">PERMISSIONS</span><h2>Location access</h2></div><span className={`permission-pill permission-pill--${locationState ?? "idle"}`}><span /> {permissionLabel}</span></div>
         <div className="setting-row setting-row--static">
           <div className="setting-icon setting-icon--blue"><MapPin size={18} /></div>
-          <div className="setting-copy"><strong>Live browser GPS</strong><span>Location access is requested while the dashboard is open. Your browser controls permission; live coordinates are not saved to a database.</span></div>
-          <button className="secondary-button secondary-button--small" onClick={() => setNotice({ title: "Browser location", message: "The dashboard watches your position while the site is open. Coordinates are used to place the live map marker and are not saved in browser storage or a database. OpenStreetMap receives map-tile requests for the visible area." })} type="button">Learn more</button>
+          <div className="setting-copy"><strong>Live browser GPS</strong><span>The dashboard watches browser GPS while open. Coordinates remain in page memory until saved with an SOS record.</span></div>
+          <button className="secondary-button secondary-button--small" onClick={() => setNotice({ title: "Browser location", message: "Live coordinates remain in page memory until saved with an SOS record. OpenStreetMap supplies map tiles for the visible area." })} type="button">Learn more</button>
         </div>
         <div className="setting-row setting-row--static">
           <div className="setting-icon setting-icon--green"><LockKeyhole size={18} /></div>
-          <div className="setting-copy"><strong>Map privacy</strong><span>Map images come from OpenStreetMap. Your location is not sent by the app.</span></div>
+          <div className="setting-copy"><strong>Map privacy</strong><span>OpenStreetMap supplies map tiles. A configured sync endpoint may receive saved SOS records.</span></div>
           <ShieldCheck className="setting-confirm-icon" size={18} />
         </div>
       </section>

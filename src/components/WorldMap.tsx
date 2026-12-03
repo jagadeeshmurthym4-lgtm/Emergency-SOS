@@ -201,7 +201,7 @@ export function WorldMap({ location, status, statusMessage, simulation }: WorldM
       <div className="world-map-caption">
         {location
           ? <>{status === "available" ? "Live location" : "Last known location"} · accuracy ±{Math.round(location.accuracy)} m · updated {new Intl.DateTimeFormat(undefined, { timeStyle: "medium" }).format(new Date(location.capturedAt))}</>
-          : "Allow location access to show your real position. No sample marker is displayed."}
+          : "Allow location access to show your real position."}
       </div>
     </section>
   );

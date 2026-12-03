@@ -11,20 +11,20 @@ export function History({ alerts }: { alerts: AlertRecord[] }) {
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">YOUR SAFETY JOURNAL <span className="eyebrow-divider">/</span> STORED ON THIS DEVICE</div><h1>Alert history</h1><p>Actual SOS and location events recorded by this browser.</p></div>
-        <div className="heading-count"><span className="heading-count-number">{alerts.length}</span><span>{alerts.length === 1 ? "local record" : "local records"}</span></div>
+        <div><div className="eyebrow">YOUR SAFETY JOURNAL</div><h1>Alert history</h1><p>Review SOS and incident activity.</p></div>
+        <div className="heading-count"><span className="heading-count-number">{alerts.length}</span><span>{alerts.length === 1 ? "record" : "records"}</span></div>
       </header>
 
       <section className="surface-card history-card">
         <div className="section-title-row history-card-head">
           <div><span className="card-overline">ACTIVITY LOG</span><h2>Recent SOS records</h2></div>
-          <span className="demo-tag">LOCAL ONLY</span>
+          <span className="demo-tag">BROWSER HISTORY</span>
         </div>
         {sortedAlerts.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon"><CalendarDays size={23} /></div>
-            <h3>No alerts recorded on this device</h3>
-            <p>After you confirm SOS activation, its actual events and timestamps will appear here.</p>
+            <h3>No alerts recorded</h3>
+            <p>Saved SOS and incident records will appear here.</p>
           </div>
         ) : (
           <>
@@ -44,7 +44,7 @@ export function History({ alerts }: { alerts: AlertRecord[] }) {
             </div>
           </>
         )}
-        <div className="demo-note"><span className="demo-note-star">✳</span> Records are stored in this browser’s local storage. No contacts or emergency services receive these records.</div>
+        <div className="demo-note"><span className="demo-note-star">✳</span> History is stored in this browser’s local storage.</div>
       </section>
 
       {selected && (
@@ -65,7 +65,6 @@ export function History({ alerts }: { alerts: AlertRecord[] }) {
             )}
           </div>
           <div className="history-detail-timeline"><span className="card-overline">EMERGENCY TIMELINE</span><EventTimeline events={selected.events} /></div>
-          <p className="modal-body-copy">This record is saved locally. SOS, location and status updates do not notify contacts or emergency services.</p>
           <div className="modal-actions"><button className="primary-button" onClick={() => setSelected(null)} type="button">Done</button></div>
         </Modal>
       )}

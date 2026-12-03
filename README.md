@@ -1,18 +1,18 @@
 # Emergency SOS
 
-Emergency SOS is a responsive safety-planning app. It opens directly to the dashboard with no sign-in or sign-up flow.
+Emergency SOS is a responsive safety-planning prototype that opens directly to its dashboard without account registration.
 
 ## Features
 
-- Confirmed SOS activation, cancellation, and resolution with a local timestamped event history.
-- Duplicate-active-alert protection and a 30-second cooldown after activation.
-- An interactive OpenStreetMap with pan and zoom controls. Browser geolocation is watched while the site is open; the marker appears and updates only with real browser-provided coordinates.
-- A Profile screen for a name and multiple phone numbers. Profile details live in page memory only and are cleared on reload or tab close.
-- Add, edit, remove, and select trusted contacts. Contact records and SOS history remain in this browser's local storage; the app does not contact selected people.
-- Confirmed India emergency-call shortcuts. Opening a `tel:` link still requires a separate action in the device calling interface.
-- Online/offline status and a browser-local pending-record queue. Each SOS snapshot is written to the local queue before any configured sync request; the queue deduplicates by alert ID and retries with the same idempotency key.
+- One-tap SOS activation with duplicate-alert protection, a 30-second cooldown, and a timestamped event history.
+- Browser geolocation tracking while the site is open, including GPS accuracy and permission states, displayed on an interactive OpenStreetMap.
+- A profile for names and phone numbers held in page memory for the current session.
+- Trusted-contact management and incident history in browser local storage.
+- Confirmed emergency-call shortcuts for India. The device calling interface opens first; the call must be placed there.
+- Online/offline status and a browser-local pending-record queue. Each snapshot is saved locally before an optional sync request and uses a stable idempotency key for retries.
+- A bystander incident form and an explicitly simulated responder route.
 
-The submission UI does not expose authentication, messaging controls, remote recipient management, or fake notifications. `.env.example` keeps both SMS modes disabled. Legacy serverless API sources remain in the repository but are not connected to the UI; do not enable SMS modes or treat this prototype as an emergency-response service.
+The website client does not include account flows or emergency-service dispatch. Legacy serverless API sources are separate from the client, and both SMS modes remain disabled in `.env.example`.
 
 ## Development
 
@@ -23,19 +23,19 @@ npm ci
 npm run dev
 ```
 
-The browser must grant location permission for live tracking. If location is denied, unsupported, or unavailable, the map reports that state and does not invent a marker. Map tiles are loaded from OpenStreetMap and require network access.
+Live location requires browser permission and a secure context. If location is denied, unsupported, or unavailable, the map shows that state without generating a position. Map tiles are provided by OpenStreetMap and require network access.
 
-To run checks:
+Run checks:
 
 ```sh
 npm test
 npm run build
 ```
 
-## Privacy and limitations
+## Data handling and limitations
 
-Profile details are not written to local storage, a database, or an API. Trusted contacts and SOS history are stored in browser local storage, which is not encrypted. Live location is held in page memory while the app runs; the visible map area is requested from OpenStreetMap. A point-in-time location may be saved to a local SOS record only after the user requests it.
+Profile details remain in page memory and are cleared on reload or when the page is closed. Trusted contacts and SOS history are stored in browser local storage, which is not encrypted. Live coordinates remain in page memory until included in a saved SOS record. Opening a location link shares its coordinates with Google Maps.
 
-With the project's current configuration, SOS activation creates a local record only. It does not contact selected people, place a call, or contact emergency services. If a trusted same-origin sync endpoint is configured, the record and its location/notes may be sent to that endpoint for storage; this still does not contact emergency services. Browser geolocation availability and accuracy depend on the device, browser permission, secure-context requirements, GPS/network signal, and network access. The app does not provide remote monitoring or guarantee emergency response; contact local emergency services directly when needed.
+The current project has no configured SOS sync endpoint. SOS and bystander records therefore remain in the browser queue, and reconnecting does not transmit them. A trusted same-origin endpoint may be configured through `VITE_SOS_SYNC_ENDPOINT`; snapshots are saved locally before requests and retried with their stable `Idempotency-Key`. An endpoint response acknowledges receipt only and does not indicate emergency-service dispatch.
 
-No SOS sync endpoint is configured in this project, so pending records remain marked local-only and reconnects do not transmit them. A `VITE_SOS_SYNC_ENDPOINT` may be configured only for a trusted same-origin endpoint that honors each snapshot's stable `Idempotency-Key`; a successful response means that endpoint acknowledged receipt, not that anyone was contacted or help is arriving. Browser storage can be unavailable, quota-limited, or cleared by the user/device, so the app cannot guarantee persistence if the browser refuses a write or removes its data.
+Browser storage may be unavailable, quota-limited, or cleared by the browser or device. The app cannot guarantee persistence when a storage write fails or stored data is removed. Browser geolocation accuracy and availability depend on device hardware, permission, secure-context requirements, and GPS/network conditions. Responder routes are simulations and do not represent live services.

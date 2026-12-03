@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LocateFixed, ShieldAlert } from "lucide-react";
+import { LocateFixed } from "lucide-react";
 import type { AlertLocation, IncidentType, LocationState } from "../types";
 import { requestCurrentLocation } from "../services/geolocation";
 import { formatTimestamp } from "../components/EventTimeline";
@@ -82,17 +82,13 @@ export function Bystander({
     <div className="screen-stack">
       <header className="page-heading">
         <div>
-          <div className="eyebrow">ACCOUNT-FREE ASSISTANCE <span className="eyebrow-divider">/</span> THIS DEVICE ONLY</div>
+          <div className="eyebrow">ACCOUNT-FREE ASSISTANCE</div>
           <h1>Help someone</h1>
-          <p>Save a local incident record. This app does not contact responders or emergency services.</p>
+          <p>Record an incident with location and notes. For urgent help, use your local emergency number.</p>
         </div>
       </header>
 
       <section className="surface-card bystander-card">
-        <div className="bystander-warning">
-          <ShieldAlert size={20} />
-          <div><strong>Bystander mode</strong><span>For immediate danger, call your local emergency number directly. This app does not contact responders or emergency services.</span></div>
-        </div>
         <form className="bystander-form" onSubmit={submitReport}>
           <label>
             What happened?
@@ -127,8 +123,8 @@ export function Bystander({
 
           {hasActiveAlert && <p className="bystander-form-error" role="alert">An SOS record is already active on this device.</p>}
           {formError && <p className="bystander-form-error" role="alert">{formError}</p>}
-          <p className="bystander-local-note">A local record is saved first. If configured, a trusted same-origin sync server may receive it; this app does not notify contacts, emergency services, or a responder.</p>
-          <button className="danger-button bystander-submit" disabled={hasActiveAlert || !canCreate} type="submit">Save incident locally</button>
+          <p className="bystander-local-note">Saved locally first. This app does not dispatch emergency services.</p>
+          <button className="danger-button bystander-submit" disabled={hasActiveAlert || !canCreate} type="submit">Save incident</button>
         </form>
       </section>
     </div>

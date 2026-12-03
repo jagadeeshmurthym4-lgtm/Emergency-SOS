@@ -26,10 +26,10 @@ export function ActiveAlertPanel({
     <section aria-label="Active emergency" className="active-emergency-card">
       <div className="active-emergency-heading">
         <div className="active-emergency-icon"><AlertTriangle size={20} /></div>
-        <div className="active-emergency-title"><span>{isBystanderReport ? "BYSTANDER REPORT · THIS DEVICE ONLY" : "ACTIVE EMERGENCY · THIS DEVICE ONLY"}</span><h2>{isBystanderReport ? "Local incident is active" : "Local SOS is active"}</h2></div>
+        <div className="active-emergency-title"><span>{isBystanderReport ? "BYSTANDER REPORT" : "ACTIVE SOS RECORD"}</span><h2>{isBystanderReport ? "Incident is active" : "SOS is active"}</h2></div>
         <span className="status-badge status-badge--active">ACTIVE</span>
       </div>
-      <p className="active-emergency-disclaimer">This is a local record. No call was placed and no contacts or emergency services were contacted.</p>
+      <p className="active-emergency-disclaimer">Local record · no emergency dispatch.</p>
       <div className="active-alert-meta">
         <div><span>Alert ID</span><code>{alert.id}</code></div>
         <div><span>Started</span><time dateTime={alert.activatedAt}>{formatTimestamp(alert.activatedAt)}</time></div>
@@ -53,7 +53,7 @@ export function ActiveAlertPanel({
                   <div><span>Longitude</span><strong>{alert.location.longitude.toFixed(5)}</strong></div>
                   <div><span>Accuracy</span><strong>±{Math.round(alert.location.accuracy)} m</strong></div>
                 </div>
-                <p>{alert.locationState === "captured" ? "Captured" : "Last captured"} {formatTimestamp(alert.location.capturedAt)} · stored in this browser.</p>
+                <p>{alert.locationState === "captured" ? "Captured" : "Last captured"} {formatTimestamp(alert.location.capturedAt)}.</p>
                 <a className="map-link" href={alert.location.mapsUrl} rel="noreferrer" target="_blank"><MapPin size={14} /> Open in Google Maps <ExternalLink size={12} /></a>
                 <p className="location-privacy-note">Coordinates are stored in browser storage (not encrypted) and shared with Google Maps only if you open the link.</p>
               </div>
@@ -74,7 +74,6 @@ export function ActiveAlertPanel({
         <EventTimeline events={alert.events} />
       </div>
       <div className="active-alert-actions">
-        <span>Resolve or cancel this local record when you’re ready.</span>
         <div>
           <button aria-label="Cancel active alert" className="secondary-button active-cancel-button" onClick={() => setConfirmation("cancel")} type="button"><X size={14} /> Cancel alert</button>
           <button className="primary-button active-resolve-button" onClick={() => setConfirmation("resolve")} type="button"><Check size={14} /> Mark resolved</button>
@@ -88,9 +87,7 @@ export function ActiveAlertPanel({
           eyebrow="CONFIRM STATUS CHANGE"
         >
           <p className="modal-body-copy">
-            {confirmation === "cancel"
-              ? "This marks the on-device SOS record as cancelled. It does not notify contacts or emergency services."
-              : "This marks the on-device SOS record as resolved. It does not contact anyone."}
+            This updates the local record status.
           </p>
           <div className="modal-actions">
             <button className="secondary-button" onClick={() => setConfirmation(null)} type="button">Keep active</button>

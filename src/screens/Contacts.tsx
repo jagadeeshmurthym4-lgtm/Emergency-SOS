@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Check, Heart, Pencil, Plus, ShieldCheck, Trash2, UsersRound } from "lucide-react";
+import { Check, Heart, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { Avatar } from "../components/Avatar";
 import { Modal } from "../components/Modal";
 import { createId } from "../services/alerts";
@@ -66,20 +66,19 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">YOUR SUPPORT SYSTEM <span className="eyebrow-divider">/</span> STORED ON THIS DEVICE</div><h1>Trusted contacts</h1><p>Manage your private on-device circle. Contact details remain in this browser and are not sent by the app.</p></div>
+        <div><div className="eyebrow">YOUR SUPPORT SYSTEM</div><h1>Trusted contacts</h1><p>Manage names and numbers for your trusted circle.</p></div>
         <button className="primary-button" onClick={() => openEditor()} type="button"><Plus size={17} /> Add contact</button>
       </header>
 
       <section className="surface-card contacts-page-card">
         <div className="section-title-row contacts-section-head">
           <div><span className="card-overline">YOUR CIRCLE</span><h2>{contacts.length} trusted {contacts.length === 1 ? "person" : "people"}</h2></div>
-          <span className="demo-tag">LOCAL CONTACTS</span>
         </div>
         {contacts.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon"><UsersRound size={24} /></div>
             <h3>Your circle starts here</h3>
-            <p>Add someone you trust. Contacts are stored only in this browser on this device.</p>
+            <p>Add someone you trust.</p>
             <button className="primary-button" onClick={() => openEditor()} type="button"><Plus size={17} /> Add your first contact</button>
           </div>
         ) : (
@@ -112,12 +111,7 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
             ))}
           </div>
         )}
-        <div className="demo-note"><span className="demo-note-star">✳</span> These contacts and selections remain on this device and are not shared by the app.</div>
-      </section>
-
-      <section className="contact-tip">
-        <div className="contact-tip-icon"><ShieldCheck size={17} /></div>
-        <div><strong>Choose your circle with care</strong><span>Your contacts are stored locally only and the app does not contact them.</span></div>
+        <div className="demo-note"><span className="demo-note-star">✳</span> Contact details stay in browser storage; selecting a contact does not send an alert.</div>
       </section>
 
       {editorOpen && (
@@ -128,7 +122,7 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
             <label>Indian mobile number<input defaultValue={editing?.phone ?? ""} name="phone" placeholder="+91 98765 43210" required type="tel" /></label>
             <label className="emergency-contact-checkbox"><input defaultChecked={editing?.isEmergencyContact ?? false} name="isEmergencyContact" type="checkbox" /><span><Heart size={15} /> Mark as an emergency contact</span></label>
             {formError && <p className="contact-form-error" role="alert">{formError}</p>}
-            <p className="form-hint">Use a 10-digit Indian mobile number starting with 6–9, optionally with +91. Details remain in this browser only.</p>
+            <p className="form-hint">Use a 10-digit Indian mobile number starting with 6–9, optionally with +91.</p>
             <div className="modal-actions"><button className="secondary-button" onClick={() => setEditorOpen(false)} type="button">Cancel</button><button className="primary-button" type="submit">{editing ? "Save changes" : "Add contact"}</button></div>
           </form>
         </Modal>

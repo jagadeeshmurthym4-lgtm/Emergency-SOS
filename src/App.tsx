@@ -48,7 +48,6 @@ export default function App() {
   const [offlineQueueItems, setOfflineQueueItems] = useState<OfflineQueueItem[]>(initialOfflineQueue.items);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [isRetryingQueue, setIsRetryingQueue] = useState(false);
-  const [networkNotice, setNetworkNotice] = useState<string | null>(null);
   const [largeText, setLargeText] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
   const alertsRef = useRef(initialAlerts.alerts);
@@ -121,14 +120,9 @@ export default function App() {
       const result = await syncPendingOfflineRecords(SOS_SYNC_ENDPOINT);
       setOfflineQueueItems(result.items);
       if (result.warning) {
-        setNetworkNotice(result.warning);
         if (result.warning.includes("queue could not be saved") || result.warning.includes("could not be read")) {
           setStorageWarning(result.warning);
         }
-      } else if (result.acknowledgedCount > 0) {
-        setNetworkNotice(
-          `${result.acknowledgedCount} record${result.acknowledgedCount === 1 ? "" : "s"} acknowledged by the configured server. This does not confirm that anyone was contacted or help is arriving.`,
-        );
       }
     } finally {
       retryingQueueRef.current = false;
@@ -203,11 +197,11 @@ export default function App() {
     lastActivationAtRef.current = activationTime;
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
     const description = details.origin === "self"
-      ? "SOS activated as a local record on this device."
-      : `Bystander ${details.incidentType ?? "other"} incident recorded locally on this device.`;
+      ? "SOS record created."
+      : `Bystander ${details.incidentType ?? "other"} incident recorded.`;
     const events = [createEvent("sos_initiated", description, activatedAt)];
     if (details.origin === "bystander") {
-      events.push(createEvent("bystander_reported", "This bystander report was saved locally; the app does not contact a responder."));
+      events.push(createEvent("bystander_reported", "Bystander report saved locally."));
     }
     if (details.location) {
       events.push(createEvent("location_captured", `Incident location captured with approximately ${Math.round(details.location.accuracy)} metres accuracy.`));
@@ -228,14 +222,14 @@ export default function App() {
     };
     const persistence = commitAlerts([...alertsRef.current, alert], alert);
     setActivationNotice(persistence.queueWarning
-      ? `SOS record is active in this app session, but its pending local copy could not be saved. No network attempt was made. ${persistence.historyWarning ? "Browser history also could not be saved." : "The record is in browser history."} Check the local-storage notice.`
+      ? "The pending queue copy could not be saved; no sync request was made. See the storage notice."
       : persistence.historyWarning
-        ? "SOS record is active in this app session. Browser history could not be saved; its pending copy remains in browser storage. No one was contacted."
+        ? "Browser history could not be saved; the pending copy remains in browser storage."
         : offline
-          ? "SOS record saved locally in the offline queue. No contacts or emergency services were contacted."
+          ? "SOS record saved locally."
             : syncEndpointAvailable
-              ? "SOS record saved in this browser and may sync to the configured same-origin server. No contacts or emergency services were contacted."
-              : "SOS record created and saved in this browser only. No contacts or emergency services were contacted.");
+              ? "SOS record saved locally; sync is pending."
+              : "SOS record saved locally.");
     setActiveScreen("Overview");
     if (!details.location && captureLocationIfMissing) void getAlertLocation(alert.id);
     return true;
@@ -341,15 +335,9 @@ export default function App() {
     }
     if (result.warning) {
       setStorageWarning(result.warning);
-      setNetworkNotice(`${result.warning} Records remain pending locally.`);
       return;
     }
 
-    if (result.reconciledCount > 0) {
-      setNetworkNotice(`${result.reconciledCount} record${result.reconciledCount === 1 ? " is" : "s are"} available in this browser's history and remain pending for sync.`);
-    } else {
-      setNetworkNotice("Connection restored. No pending local records were waiting.");
-    }
     void retryPendingQueue();
   }
 
@@ -367,7 +355,6 @@ export default function App() {
           locationError: snapshot ? null : current.locationError,
         }));
       }
-      setNetworkNotice("The browser reports no network connection. Records remain on this device and are not delivered to anyone.");
     };
     const handleOnline = () => {
       setIsOnline(true);
@@ -441,27 +428,19 @@ export default function App() {
           <div className="topbar-actions">
             <button aria-label="Toggle large text" aria-pressed={largeText} className="accessibility-toggle" onClick={() => setLargeText((current) => !current)} type="button">A+</button>
             <button aria-label="Toggle high contrast" aria-pressed={highContrast} className="accessibility-toggle" onClick={() => setHighContrast((current) => !current)} type="button"><span aria-hidden="true">◐</span><span className="accessibility-toggle-label">Contrast</span></button>
-            <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS creates a local record and does not contact people or emergency services. A trusted same-origin sync endpoint may receive the record if one is configured. Live GPS is requested by your browser while the app is open; OpenStreetMap provides map tiles, and your profile details stay only in this page's memory.")} type="button"><CircleHelp size={17} /><span>About</span></button>
+            <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS records are saved locally. A configured same-origin endpoint may receive saved records; this app does not dispatch emergency services. GPS uses your browser, OpenStreetMap supplies map tiles, and profile details stay in page memory.")} type="button"><CircleHelp size={17} /><span>About</span></button>
             <button aria-label="Open profile" className="topbar-profile" onClick={() => setActiveScreen("Profile")} type="button"><UserRound size={17} /><span className="topbar-profile-name">{profile.name || "Profile"}</span></button>
           </div>
         </header>
         <main className="main-content">
           {!isOnline && (
             <div className="network-banner network-banner--offline" role="status" aria-live="polite">
-              <strong>OFFLINE MODE</strong>
-              <span>The browser reports no network connection. Records are saved locally when browser storage is available; check any storage notice. No remote service or emergency responder receives them.</span>
+              <strong>OFFLINE</strong>
             </div>
           )}
           {isOnline && (
             <div className="network-banner network-banner--online" role="status" aria-live="polite">
               <strong>ONLINE</strong>
-              <span>The browser reports a network connection. This does not confirm that a sync endpoint or emergency service is reachable.</span>
-            </div>
-          )}
-          {networkNotice && (
-            <div className="network-banner network-banner--notice" role="status">
-              <span>{networkNotice}</span>
-              <button aria-label="Dismiss connection status" onClick={() => setNetworkNotice(null)} type="button">Dismiss</button>
             </div>
           )}
           {offlineQueueItems.length > 0 && (
@@ -469,9 +448,9 @@ export default function App() {
               <div className="pending-records-heading">
                 <div>
                   <h2 id="pending-records-heading">Pending local records <span>{offlineQueueItems.length}</span></h2>
-                  <p>{syncEndpointAvailable
-                    ? "Records are saved in this browser before retry. A server acknowledgement does not mean emergency help was contacted."
-                    : "No same-origin sync endpoint is configured. These records are local-only and have not been transmitted."}</p>
+                  <span className="pending-records-summary">{syncEndpointAvailable
+                    ? "Saved locally; sync endpoint configured."
+                    : "Local only; no sync endpoint configured."}</span>
                 </div>
                 <button
                   type="button"
@@ -500,12 +479,12 @@ export default function App() {
               </ul>
             </section>
           )}
-          <div className={`submission-banner ${combinedStorageWarning ? "submission-banner--warning" : ""}`} role={combinedStorageWarning ? "alert" : "status"}>
-            <strong>{combinedStorageWarning ? "LOCAL STORAGE NOTICE" : "SOS READY"}</strong>
-            <span>{combinedStorageWarning || (syncEndpointAvailable
-              ? "SOS records and trusted contacts are saved locally. SOS records may sync to the configured same-origin server; contacts remain local."
-              : "SOS records and trusted contacts are stored only in this browser.")}</span>
-          </div>
+          {combinedStorageWarning && (
+            <div className="submission-banner submission-banner--warning" role="alert">
+              <strong>LOCAL STORAGE NOTICE</strong>
+              <span>{combinedStorageWarning}</span>
+            </div>
+          )}
           {renderScreen()}
           <footer className="app-footer"><span>Emergency SOS <i>·</i> Local records</span><span>Browser GPS · session-only profile <b>♥</b></span></footer>
         </main>

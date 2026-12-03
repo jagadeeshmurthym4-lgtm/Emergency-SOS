@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Flame, HeartPulse, Info, Phone, Shield, Siren, UsersRound } from "lucide-react";
+import { Flame, HeartPulse, Phone, Shield, Siren, UsersRound } from "lucide-react";
 import { Modal } from "../components/Modal";
 
 const services = [
@@ -36,7 +36,6 @@ export function Actions() {
             </article>
           ))}
         </div>
-        <div className="number-disclaimer"><Info size={15} /><span>Availability depends on your network and region. Selecting a number never places a call automatically; you must confirm before your device opens its calling interface.</span></div>
       </section>
 
       <section className="surface-card action-plan-card">
@@ -46,13 +45,13 @@ export function Actions() {
           <div className="plan-step"><span>02</span><div><strong>Reach someone you trust</strong><p>Contact a trusted person when it feels safe to do so.</p></div></div>
           <div className="plan-step"><span>03</span><div><strong>Contact local emergency services</strong><p>Use the appropriate local number if you need urgent help.</p></div></div>
         </div>
-        <div className="demo-note"><span className="demo-note-star">✳</span> General information only, not a substitute for local emergency guidance.</div>
+        <div className="demo-note"><span className="demo-note-star">✳</span> Numbers shown are for India; use the local number for your region.</div>
       </section>
 
       {selected && (
         <Modal onClose={() => setSelected(null)} title={`Call ${selected.service}?`} eyebrow="CONFIRM EMERGENCY CALL">
           <div className="call-preview-icon"><Phone size={22} /></div>
-          <p className="modal-body-copy">Your device will open its calling interface for {selected.service} at {selected.number}. You will still need to place the call. Availability depends on your network and region.</p>
+          <p className="modal-body-copy">Your device will open its calling interface for {selected.service} at {selected.number}. Confirm the call there.</p>
           <div className="modal-actions">
             <button className="secondary-button" onClick={() => setSelected(null)} type="button">Not now</button>
             <a className="primary-button" href={`tel:${selected.number}`} onClick={() => setSelected(null)}>Open calling interface</a>

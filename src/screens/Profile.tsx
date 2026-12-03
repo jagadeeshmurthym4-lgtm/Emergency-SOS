@@ -66,7 +66,7 @@ export function Profile({ profile, onSave }: ProfileProps) {
             <button className="subtle-link profile-add-phone" onClick={() => setPhoneNumbers((current) => [...current, ""])} type="button"><Plus size={15} /> Add another number</button>
           </fieldset>
           {error && <p className="contact-form-error" role="alert">{error}</p>}
-          {saved && <p className="profile-save-status" role="status">Saved for this browser session only. Your profile is not stored in browser storage or a database.</p>}
+          {saved && <p className="profile-save-status" role="status">Profile saved for this session.</p>}
           <p className="form-hint">Profile details stay in memory while this page is open and are cleared when you close or reload it.</p>
           <div className="modal-actions"><button className="primary-button" type="submit">Save profile</button></div>
         </form>

@@ -55,6 +55,9 @@ export default function App() {
   const lastOfflineLocationSnapshotAtRef = useRef(0);
   const retryingQueueRef = useRef(false);
   const retryRequestedRef = useRef(false);
+  const updateAlertRef = useRef(updateAlert);
+  const reconcileOfflineQueueRef = useRef(reconcileOfflineQueue);
+  const hasInitialQueue = initialOfflineQueue.items.length > 0;
   const lastActivationAtRef = useRef(
     Math.max(0, ...initialAlerts.alerts.map((alert) => Date.parse(alert.activatedAt))),
   );
@@ -77,7 +80,7 @@ export default function App() {
         const active = alertsRef.current.find((alert) => alert.status === "ACTIVE");
         if (!active || Date.now() - lastOfflineLocationSnapshotAtRef.current < 10_000) return;
         lastOfflineLocationSnapshotAtRef.current = Date.now();
-        updateAlert(active.id, (current) => ({
+        updateAlertRef.current(active.id, (current) => ({
           ...current,
           location,
           locationState: "captured",
@@ -175,6 +178,10 @@ export default function App() {
       commitAlerts(nextAlerts, nextAlerts.find((alert) => alert.id === alertId));
     }
   }
+
+  useEffect(() => {
+    updateAlertRef.current = updateAlert;
+  });
 
   function createLocalAlert(details: {
     origin: "self" | "bystander";
@@ -348,7 +355,7 @@ export default function App() {
       if (active) {
         const snapshot = liveLocationRef.current ?? active.location;
         lastOfflineLocationSnapshotAtRef.current = Date.now();
-        updateAlert(active.id, (current) => ({
+        updateAlertRef.current(active.id, (current) => ({
           ...current,
           location: snapshot,
           locationState: snapshot ? "captured" : current.locationState,
@@ -358,18 +365,22 @@ export default function App() {
     };
     const handleOnline = () => {
       setIsOnline(true);
-      reconcileOfflineQueue();
+      reconcileOfflineQueueRef.current();
     };
 
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
-    if (navigator.onLine && initialOfflineQueue.items.length > 0) reconcileOfflineQueue();
+    if (navigator.onLine && hasInitialQueue) reconcileOfflineQueueRef.current();
     if (!navigator.onLine) handleOffline();
     return () => {
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
     };
-  }, []);
+  }, [hasInitialQueue]);
+
+  useEffect(() => {
+    reconcileOfflineQueueRef.current = reconcileOfflineQueue;
+  });
 
   function renderScreen() {
     switch (activeScreen) {

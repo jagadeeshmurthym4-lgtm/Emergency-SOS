@@ -94,11 +94,15 @@ export function Dashboard({
         : current);
     }, 250);
     return () => window.clearInterval(timer);
-  }, [responderSimulation?.stage, responderSimulation?.startedAt]);
+  }, [responderSimulation]);
 
   function startResponderDemo() {
     if (!activeAlert || !liveLocation) return;
     setResponderSimulation(createResponderSimulation(liveLocation));
+  }
+
+  function stopResponderDemo() {
+    setResponderSimulation(null);
   }
 
   const responderStatus = responderSimulation
@@ -179,6 +183,15 @@ export function Dashboard({
         >
           {responderSimulation?.stage === "arrived" ? "Restart simulation" : responderSimulation ? "Restart simulation" : "Start simulated response"}
         </button>
+        {responderSimulation && (
+          <button
+            className="secondary-button responder-stop-button"
+            onClick={stopResponderDemo}
+            type="button"
+          >
+            Stop simulation
+          </button>
+        )}
         {!liveLocation && <p className="responder-requirement">Allow GPS access and activate a local record to start the demo.</p>}
       </section>
 

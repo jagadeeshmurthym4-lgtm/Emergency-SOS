@@ -270,6 +270,17 @@ describe("Emergency SOS UI", () => {
 
     expect(screen.getByRole("region", { name: "Simulated responder tracking" })).toHaveTextContent("Assigned");
     expect(screen.getByRole("img", { name: /Simulated responder location, assigned, demo only/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Restart simulation" }));
+    expect(screen.getByRole("region", { name: "Simulated responder tracking" })).toHaveTextContent("Assigned");
+    await user.click(screen.getByRole("button", { name: "Stop simulation" }));
+    expect(screen.getByRole("region", { name: "Simulated responder tracking" })).toHaveTextContent("Not started");
+    expect(screen.queryByRole("img", { name: /Simulated responder location/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Start simulated response" }));
+    await user.click(screen.getByRole("button", { name: "Cancel active alert" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
+    expect(screen.getByRole("region", { name: "Simulated responder tracking" })).toHaveTextContent("Not started");
   });
 
   it("captures and saves a bystander incident without contacting anyone", async () => {

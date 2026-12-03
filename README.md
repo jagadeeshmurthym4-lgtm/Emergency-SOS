@@ -1,41 +1,101 @@
 # Emergency SOS
 
-Emergency SOS is a responsive safety-planning prototype that opens directly to its dashboard without account registration.
+Emergency SOS is a local-first safety-planning prototype for creating and managing an SOS incident record from a responsive web app. It is designed to make the current state and limitations clear: activating SOS saves a record on this device; it does **not** contact emergency services or send an SMS.
 
-## Features
+> **Prototype notice:** This project is not an emergency service. Do not rely on it to request help in a real emergency. Use your local emergency number or an established emergency service.
 
-- One-tap SOS activation with duplicate-alert protection, a 30-second cooldown, and a timestamped event history.
-- Browser geolocation tracking while the site is open, including GPS accuracy and permission states, displayed on an interactive OpenStreetMap.
-- A profile for names and phone numbers held in page memory for the current session.
-- Trusted-contact management and incident history in browser local storage.
-- Confirmed emergency-call shortcuts for India. The device calling interface opens first; the call must be placed there.
-- Online/offline status and a browser-local pending-record queue. Each snapshot is saved locally before an optional sync request and uses a stable idempotency key for retries.
-- A bystander incident form and an explicitly simulated responder route.
+## What it does
 
-The website client does not include account flows or emergency-service dispatch. Legacy serverless API sources are separate from the client, and both SMS modes remain disabled in `.env.example`.
+- Creates one active, timestamped SOS record at a time, with cancellation/resolution confirmation, cooldown protection, and an event history.
+- Requests browser GPS only through the browser permission flow and displays permission, availability, and accuracy states.
+- Stores trusted contacts and incident history in browser local storage; profile details stay in page memory for the current session.
+- Keeps SOS and bystander records in a browser-local pending queue. A sync endpoint is optional; no endpoint is configured by default, so reconnecting does not transmit queued records.
+- Provides a bystander incident form, emergency-call shortcuts that require confirmation, accessibility controls, and voice commands where supported.
+- Includes an explicitly simulated responder route for demonstration. It is not a real responder, dispatch request, or live tracking service.
 
-## Development
+## Implemented and simulated
 
-Requirements: Node.js and npm.
+| Implemented in the web client | Demonstration / not connected |
+| --- | --- |
+| Local SOS and bystander records, history, status transitions, contacts, and browser storage warnings | Emergency dispatch or direct notification to responders or contacts |
+| Browser geolocation permission and current-position display | The responder route, movement, status, and ETA |
+| Optional same-origin record-sync request when explicitly configured | SMS sending from the client; no client SMS flow is enabled |
+| Voice input through browser speech-recognition support, with touch controls as fallback | Any guarantee that a local record or queued record reaches another device |
+
+The repository also contains server-side API sources and a Supabase migration. They are separate from the Vite browser application and are not called by the current client SOS flow. Their presence does not mean SMS or emergency dispatch is configured or available.
+
+## Architecture and technology
+
+- **Client:** React 19, TypeScript (strict mode), Vite 8, and CSS.
+- **Browser services:** geolocation, speech recognition/synthesis, browser storage, optional same-origin sync, and OpenStreetMap tiles.
+- **Tests:** Vitest, jsdom, and Testing Library.
+- **Separate server-side sources:** `api/` contains API handlers that use Supabase, Twilio, and Upstash Redis; `supabase/migrations/` contains database migration source. `npm run build` only builds the browser client.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries, data flow, limitations, and a future integration outline.
+
+## Requirements and local setup
+
+Use Node.js 24.11 or later and npm.
 
 ```sh
+git clone <repository-url>
+cd Emergency-SOS
 npm ci
+cp .env.example .env
 npm run dev
 ```
 
-Live location requires browser permission and a secure context. If location is denied, unsupported, or unavailable, the map shows that state without generating a position. Map tiles are provided by OpenStreetMap and require network access.
+Open the local URL printed by Vite. `.env` is ignored by Git; `.env.example` contains placeholders only. The client can be developed without server credentials. Browser geolocation requires a secure context (localhost is treated as secure by browsers) and user permission. Map tiles require network access.
 
-Run checks:
+### Configuration
+
+| Variable | Use | Default / handling |
+| --- | --- | --- |
+| `VITE_SOS_SYNC_ENDPOINT` | Optional URL for an explicitly configured record-sync endpoint | Unset by default; records stay local. The client only accepts a configured same-origin endpoint. An acknowledgement means receipt by that endpoint, not dispatch. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Public Supabase project URL and public anon key referenced by the separate API sources | Placeholder values in the example; never put service-role keys or other secrets in `VITE_*` variables. |
+| `VITE_TURNSTILE_SITE_KEY` | Public Turnstile site key for separate API-related flows | Placeholder; not required for the client build. |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase API configuration | Server runtime only; never expose the service-role key. |
+| `BEFORE_USER_CREATED_HOOK_SECRET`, `IPINFO_TOKEN`, `ADMIN_EMAIL` | Server-side signup hook and test-SMS authorization configuration | Server runtime only. |
+| `SMS_MODE`, `PUBLIC_SOS_SMS_MODE` | Server-side SMS feature gates | Both disabled in the example. Enabling them is not required for the client and does not create client dispatch. |
+| `PUBLIC_APP_URL`, `TURNSTILE_SECRET_KEY`, `SOS_HASH_SECRET` | Server-side request validation and protection settings | Server runtime only; use real secrets only in a secret manager. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_TEST_TO` | Separate server-side Twilio endpoints | Server runtime only; use verified, authorized test settings. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Durable server-side rate limiting and coordination | Server runtime only. |
+
+Do not copy placeholder values into production. Any `VITE_*` value used by browser code is public. The frontend does not need server-only credentials to run or build.
+
+## Checks
 
 ```sh
 npm test
+npm run lint
 npm run build
 ```
 
-## Data handling and limitations
+`npm run build` runs the TypeScript project build before producing static files in `dist/`. To serve that output locally:
 
-Profile details remain in page memory and are cleared on reload or when the page is closed. Trusted contacts and SOS history are stored in browser local storage, which is not encrypted. Live coordinates remain in page memory until included in a saved SOS record. Opening a location link shares its coordinates with Google Maps.
+```sh
+npm run preview
+```
 
-The current project has no configured SOS sync endpoint. SOS and bystander records therefore remain in the browser queue, and reconnecting does not transmit them. A trusted same-origin endpoint may be configured through `VITE_SOS_SYNC_ENDPOINT`; snapshots are saved locally before requests and retried with their stable `Idempotency-Key`. An endpoint response acknowledges receipt only and does not indicate emergency-service dispatch.
+GitHub Actions runs tests, ESLint, and a production build on pull requests targeting `main` and pushes to `main`. The build is a verification step only; this repository does not configure deployment.
 
-Browser storage may be unavailable, quota-limited, or cleared by the browser or device. The app cannot guarantee persistence when a storage write fails or stored data is removed. Browser geolocation accuracy and availability depend on device hardware, permission, secure-context requirements, and GPS/network conditions. Responder routes are simulations and do not represent live services.
+## Deployment
+
+For a static web deployment, run `npm ci` and `npm run build`, then publish the generated `dist/` directory to a static host over HTTPS. If a sync endpoint is intentionally configured, set `VITE_SOS_SYNC_ENDPOINT` in the host's build environment and ensure it is a trusted same-origin endpoint. Do not add server-only credentials to the client build.
+
+This repository does not configure a hosting provider or deploy its separate API and migration sources. Deploying those sources would require their own server runtime, secrets, database setup, and operational review; it does not turn the client SOS flow into emergency dispatch.
+
+## Data, privacy, and limitations
+
+- Profile details are held in page memory and clear on reload. Contacts and incident history are stored in browser local storage and are not encrypted.
+- Coordinates are obtained through browser permission and may be inaccurate or unavailable. A location link shares coordinates with Google Maps when opened.
+- Offline records remain on this device unless an explicitly configured endpoint accepts a sync request. The app does not dispatch, send SMS, or contact trusted contacts from its current web client.
+- Browser storage can be unavailable, cleared, or quota-limited. The app reports failures but cannot guarantee persistence.
+- Speech recognition depends on browser support and microphone permission; touch controls remain available as a fallback.
+- Responder location, route, status, and ETA are generated locally for demonstration and do not correspond to a real person or service.
+
+No project screenshots are included because no genuine screenshots are currently provided in the repository.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and change expectations.

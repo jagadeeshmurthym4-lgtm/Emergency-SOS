@@ -131,11 +131,11 @@ export function WorldMap({ location, status, statusMessage, simulation }: WorldM
     <section aria-label="Live location map" className="world-map-card">
       <div className="world-map-heading">
         <div>
-          <span className="card-overline">LIVE GPS LOCATION</span>
+          <span className="card-overline">GPS LOCATION</span>
           <h2>Explore the map</h2>
         </div>
         <div className={`map-location-status map-location-status--${status}`} role="status">
-          <span />{status === "available" ? "Live location active" : status === "requesting" ? "Requesting GPS permission" : "GPS unavailable"}
+          <span />{status === "available" ? "Location captured" : status === "requesting" ? "Requesting GPS permission" : status === "idle" ? "Location not requested" : "GPS unavailable"}
         </div>
       </div>
       {statusMessage && status !== "available" && <p className="map-status-message">{statusMessage}</p>}
@@ -169,7 +169,7 @@ export function WorldMap({ location, status, statusMessage, simulation }: WorldM
         )}
         {location && marker && markerX >= -24 && markerX <= dimensions.width + 24 && markerY >= -24 && markerY <= dimensions.height + 24 && (
           <div
-            aria-label={`${status === "available" ? "Your current GPS location" : "Last known GPS location"}, accuracy ${Math.round(location.accuracy)} metres`}
+            aria-label={`GPS location snapshot, accuracy ${Math.round(location.accuracy)} metres`}
             className="world-map-marker"
             role="img"
             style={{ left: markerX, top: markerY }}
@@ -200,7 +200,7 @@ export function WorldMap({ location, status, statusMessage, simulation }: WorldM
       </div>
       <div className="world-map-caption">
         {location
-          ? <>{status === "available" ? "Live location" : "Last known location"} · accuracy ±{Math.round(location.accuracy)} m · updated {new Intl.DateTimeFormat(undefined, { timeStyle: "medium" }).format(new Date(location.capturedAt))}</>
+          ? <>GPS snapshot · accuracy ±{Math.round(location.accuracy)} m · captured {new Intl.DateTimeFormat(undefined, { timeStyle: "medium" }).format(new Date(location.capturedAt))}</>
           : "Allow location access to show your real position."}
       </div>
     </section>

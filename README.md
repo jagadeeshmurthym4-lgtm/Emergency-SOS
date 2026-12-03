@@ -11,6 +11,7 @@ Emergency SOS is a local-first safety-planning prototype for creating and managi
 - Stores trusted contacts and incident history in browser local storage; profile details stay in page memory for the current session.
 - Keeps SOS and bystander records in a browser-local pending queue. A sync endpoint is optional; no endpoint is configured by default, so reconnecting does not transmit queued records.
 - Provides a bystander incident form, emergency-call shortcuts that require confirmation, accessibility controls, and voice commands where supported.
+- Provides a Nearby Services screen for real OpenStreetMap hospitals, medical clinics, pharmacies, and police stations, with optional provider-returned OSRM driving routes.
 - Includes an explicitly simulated responder route for demonstration. It is not a real responder, dispatch request, or live tracking service.
 
 ## Implemented and simulated
@@ -18,7 +19,7 @@ Emergency SOS is a local-first safety-planning prototype for creating and managi
 | Implemented in the web client | Demonstration / not connected |
 | --- | --- |
 | Local SOS and bystander records, history, status transitions, contacts, and browser storage warnings | Emergency dispatch or direct notification to responders or contacts |
-| Browser geolocation permission and current-position display | The responder route, movement, status, and ETA |
+| Browser geolocation after an explicit location action, and current-position display | The responder route, movement, status, and ETA |
 | Optional same-origin record-sync request when explicitly configured | SMS sending from the client; no client SMS flow is enabled |
 | Voice input through browser speech-recognition support, with touch controls as fallback | Any guarantee that a local record or queued record reaches another device |
 
@@ -100,6 +101,8 @@ This repository does not configure a hosting provider or deploy its separate API
 
 - Profile details are held in page memory and clear on reload. Contacts and incident history are stored in browser local storage and are not encrypted.
 - Coordinates are obtained through browser permission and may be inaccurate or unavailable. A location link shares coordinates with Google Maps when opened.
+- GPS is not requested automatically on startup. Nearby Services requests it only when you choose **Use my location**; coordinates stay in memory and are sent to the public Overpass API to search for nearby places. Selecting **Get driving route** sends the origin and selected destination coordinates to the public OSRM routing service. These providers' availability and coverage are not guaranteed.
+- OpenStreetMap tile requests reveal the approximate map area being viewed, along with ordinary connection metadata such as your IP address, to the tile provider. The app loads tiles for visible areas even when you have not shared GPS with the app. Tiles and place/route lookups need a network connection and are not guaranteed offline.
 - Offline records remain on this device unless an explicitly configured endpoint accepts a sync request. The app does not dispatch, send SMS, or contact trusted contacts from its current web client.
 - Browser storage can be unavailable, cleared, or quota-limited. The app reports failures but cannot guarantee persistence.
 - Speech recognition depends on browser support and microphone permission; touch controls remain available as a fallback.

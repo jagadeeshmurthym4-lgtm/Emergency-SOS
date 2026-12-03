@@ -9,6 +9,10 @@ flowchart TD
   Services --> LocalStorage[Browser local storage]
   Services --> BrowserAPIs[Geolocation and speech APIs]
   Screens --> Map[OpenStreetMap tiles and local map overlay]
+  Screens --> Nearby[Nearby Services screen]
+  Nearby --> Overpass[Overpass place search]
+  Nearby --> OSRM[OSRM route requests]
+  Nearby --> Map
   Services -. optional same-origin request .-> Sync[Configured sync endpoint]
   API[Separate API source: api/] --> Supabase[Supabase]
   API --> Twilio[Twilio]
@@ -40,3 +44,5 @@ Contacts and alert history are kept in `localStorage`; profile details are held 
 ## Future real-responder integration
 
 A future integration would need a deliberately selected, authorized dispatch provider or public-safety partner. It should use server-side credentials only, authenticate and authorize the request, collect explicit user consent, validate and minimize location data, enforce idempotency and abuse/rate limits, and record auditable request and provider responses. It would also need clear delivery/acceptance states, retries that cannot duplicate dispatch, secure retention/deletion rules, operational monitoring, provider failure handling, and legal/safety review. The browser should display only provider-confirmed states and must never label a local simulation or queued record as dispatched. Until those controls and a real provider are implemented, this repository makes no dispatch claim.
+
+Nearby Services uses Leaflet with the public OpenStreetMap tile service. Tile requests disclose the approximate visible map area to that provider. After an explicit GPS action, the browser sends coordinates to Overpass for nearby place search; OSRM receives the current and selected-place coordinates only when a route is requested. Nearby location state is memory-only and is not added to browser storage. These public services can be unavailable, rate limited, or incomplete, and their data is not emergency dispatch.

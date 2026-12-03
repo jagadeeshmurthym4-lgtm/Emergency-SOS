@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { CircleHelp, UserRound } from "lucide-react";
+import { CircleHelp, MapPin, UserRound } from "lucide-react";
 import { Modal } from "./components/Modal";
 import { MobileNavigation, Sidebar } from "./components/Navigation";
 import { Actions } from "./screens/Actions";
@@ -9,9 +9,10 @@ import { Dashboard } from "./screens/Dashboard";
 import { History } from "./screens/History";
 import { Profile, type UserProfile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
+import { NearbyServices } from "./screens/NearbyServices";
 import { createId, loadAlerts, saveAlerts, transitionAlertStatus } from "./services/alerts";
 import { loadContacts, saveContacts } from "./services/contacts";
-import { requestCurrentLocation, watchCurrentLocation, type LiveLocationStatus } from "./services/geolocation";
+import { requestCurrentLocation, type LiveLocationStatus } from "./services/geolocation";
 import {
   enqueueOfflineRecord,
   hasConfiguredSyncEndpoint,
@@ -56,7 +57,6 @@ export default function App() {
   const [highContrast, setHighContrast] = useState(false);
   const alertsRef = useRef(initialAlerts.alerts);
   const liveLocationRef = useRef<AlertRecord["location"]>(null);
-  const lastOfflineLocationSnapshotAtRef = useRef(0);
   const retryingQueueRef = useRef(false);
   const retryRequestedRef = useRef(false);
   const updateAlertRef = useRef(updateAlert);
@@ -70,33 +70,10 @@ export default function App() {
   const [requestingLocationAlertId, setRequestingLocationAlertId] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile>({ name: "", phoneNumbers: [] });
   const [liveLocation, setLiveLocation] = useState<AlertRecord["location"]>(null);
-  const [liveLocationStatus, setLiveLocationStatus] = useState<LiveLocationStatus>("requesting");
+  const [liveLocationStatus, setLiveLocationStatus] = useState<LiveLocationStatus>("idle");
   const [liveLocationError, setLiveLocationError] = useState<string | null>(null);
   const [activationNotice, setActivationNotice] = useState<string | null>(null);
   const [clock, setClock] = useState(Date.now());
-
-  useEffect(() => {
-    return watchCurrentLocation(
-      (location) => {
-        liveLocationRef.current = location;
-        setLiveLocation(location);
-        if (typeof navigator === "undefined" || navigator.onLine) return;
-        const active = alertsRef.current.find((alert) => alert.status === "ACTIVE");
-        if (!active || Date.now() - lastOfflineLocationSnapshotAtRef.current < 10_000) return;
-        lastOfflineLocationSnapshotAtRef.current = Date.now();
-        updateAlertRef.current(active.id, (current) => ({
-          ...current,
-          location,
-          locationState: "captured",
-          locationError: null,
-        }));
-      },
-      (status, message) => {
-        setLiveLocationStatus(status);
-        setLiveLocationError(message ?? null);
-      },
-    );
-  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 1_000);
@@ -254,17 +231,11 @@ export default function App() {
   }
 
   function activateAlert() {
-    const stateByStatus: Record<LiveLocationStatus, LocationState> = {
-      requesting: "idle",
-      available: "captured",
-      denied: "denied",
-      error: "error",
-      unsupported: "unsupported",
-    };
     createLocalAlert({
       origin: "self",
-      location: liveLocation,
-      locationState: liveLocation ? "captured" : stateByStatus[liveLocationStatus],
+      location: null,
+      locationState: "idle",
+      locationError: null,
     });
   }
 
@@ -304,6 +275,8 @@ export default function App() {
 
     if (typeof navigator === "undefined" || !navigator.geolocation?.getCurrentPosition) {
       const message = "This browser does not support location access.";
+      setLiveLocationStatus("unsupported");
+      setLiveLocationError(message);
       updateAlert(alertId, (current) => ({
         ...current,
         locationState: "unsupported",
@@ -314,6 +287,8 @@ export default function App() {
     }
 
     setRequestingLocationAlertId(alertId);
+    setLiveLocationStatus("requesting");
+    setLiveLocationError(null);
     updateAlert(alertId, (current) => ({
       ...current,
       locationError: null,
@@ -325,6 +300,10 @@ export default function App() {
     updateAlert(alertId, (current) => {
       if (current.status !== "ACTIVE") return current;
       if (result.kind === "success") {
+        liveLocationRef.current = result.location;
+        setLiveLocation(result.location);
+        setLiveLocationStatus("available");
+        setLiveLocationError(null);
         return {
           ...current,
           location: result.location,
@@ -334,6 +313,8 @@ export default function App() {
         };
       }
 
+      setLiveLocationStatus(result.kind);
+      setLiveLocationError(result.message);
       return {
         ...current,
         locationState: result.kind,
@@ -341,6 +322,12 @@ export default function App() {
         events: [...current.events, createEvent("location_unavailable", result.message)],
       };
     });
+  }
+
+  function setNearbyLocation(location: NonNullable<AlertRecord["location"]>) {
+    setLiveLocation(location);
+    setLiveLocationStatus("available");
+    setLiveLocationError(null);
   }
 
   function reconcileOfflineQueue() {
@@ -365,7 +352,6 @@ export default function App() {
       const active = alertsRef.current.find((alert) => alert.status === "ACTIVE");
       if (active) {
         const snapshot = liveLocationRef.current ?? active.location;
-        lastOfflineLocationSnapshotAtRef.current = Date.now();
         updateAlertRef.current(active.id, (current) => ({
           ...current,
           location: snapshot,
@@ -416,6 +402,8 @@ export default function App() {
           locationState={latestLocationAlert?.locationState ?? null}
           isRequestingLocation={requestingLocationAlertId !== null}
         />;
+      case "Nearby Services":
+        return <NearbyServices onLocation={setNearbyLocation} onNavigate={setActiveScreen} />;
       default:
         return (
           <Dashboard
@@ -455,7 +443,7 @@ export default function App() {
               <button aria-label="Increase text size" className="accessibility-toggle" disabled={textZoom >= MAX_TEXT_ZOOM} onClick={() => changeTextZoom(1)} type="button">A+</button>
             </div>
             <button aria-label="Toggle high contrast" aria-pressed={highContrast} className="accessibility-toggle" onClick={() => setHighContrast((current) => !current)} type="button"><span aria-hidden="true">◐</span><span className="accessibility-toggle-label">Contrast</span></button>
-            <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS records are saved locally. A configured same-origin endpoint may receive saved records; this app does not dispatch emergency services. GPS uses your browser, OpenStreetMap supplies map tiles, and profile details stay in page memory.")} type="button"><CircleHelp size={17} /><span>About</span></button>
+            <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS records are saved locally. A configured same-origin endpoint may receive saved records; this app does not dispatch emergency services. GPS is requested only after an action. OpenStreetMap tile requests reveal the approximate viewed area; Nearby Services sends GPS coordinates to Overpass for searches and to OSRM only when requesting a route.")} type="button"><CircleHelp size={17} /><span>About</span></button>
             <button aria-label="Open profile" className="topbar-profile" onClick={() => setActiveScreen("Profile")} type="button"><UserRound size={17} /><span className="topbar-profile-name">{profile.name || "Profile"}</span></button>
           </div>
         </header>

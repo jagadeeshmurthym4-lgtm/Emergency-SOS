@@ -1,5 +1,6 @@
 export type Screen =
   | "Overview"
+  | "Nearby Services"
   | "Trusted contacts"
   | "Alert history"
   | "Bystander Mode"

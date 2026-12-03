@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { transitionAlertStatus } from "./services/alerts";
 import type { AlertRecord } from "./types";
@@ -80,6 +80,10 @@ describe("Emergency SOS UI", () => {
     installGeolocation();
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("navigates between the requested screens and marks the active destination", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -93,6 +97,11 @@ describe("Emergency SOS UI", () => {
 
     await user.click(mainNavigation.getByRole("button", { name: "Alert history" }));
     expect(screen.getByRole("heading", { name: "Alert history" })).toBeInTheDocument();
+    await user.click(mainNavigation.getByRole("button", { name: "Nearby Services" }));
+    expect(screen.getByRole("heading", { name: "Nearby emergency services" })).toBeInTheDocument();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Return to SOS" }));
+    expect(screen.getByRole("heading", { name: /your safety space/i })).toBeInTheDocument();
     await user.click(mainNavigation.getByRole("button", { name: "Emergency actions" }));
     expect(screen.getByRole("heading", { name: "Emergency actions" })).toBeInTheDocument();
     await user.click(mainNavigation.getByRole("button", { name: "Settings" }));
@@ -113,7 +122,7 @@ describe("Emergency SOS UI", () => {
     await user.click(mobileNavigation.getByRole("button", { name: "Settings", hidden: true }));
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Learn more" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Live coordinates remain in page memory until saved with an SOS record.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("GPS is requested only after you choose to use your location or activate SOS.");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Understood" }));
 
     await user.click(mobileNavigation.getByRole("button", { name: "Emergency actions", hidden: true }));
@@ -121,11 +130,24 @@ describe("Emergency SOS UI", () => {
     expect(screen.getByRole("heading", { name: "Emergency actions" })).toBeInTheDocument();
   });
 
-  it("shows a real map without inventing a GPS position", () => {
+  it("keeps the A+ and A− accessibility controls usable", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    const app = container.querySelector(".app-shell");
+
+    await user.click(screen.getByRole("button", { name: "Increase text size" }));
+    expect(app).toHaveStyle({ "--text-zoom": "1.1" });
+    await user.click(screen.getByRole("button", { name: "Decrease text size" }));
+    expect(app).toHaveStyle({ "--text-zoom": "1" });
+  });
+
+  it("shows a real map without requesting GPS on application startup", () => {
     render(<App />);
     expect(screen.getByRole("application", { name: /interactive openstreetmap/i })).toBeInTheDocument();
     expect(screen.getByText("Allow location access to show your real position.")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Your current GPS location/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/GPS location snapshot/)).not.toBeInTheDocument();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(watchPosition).not.toHaveBeenCalled();
   });
 
   it("does not expose authentication or messaging status UI on any screen", async () => {
@@ -165,17 +187,13 @@ describe("Emergency SOS UI", () => {
     expect(indicator()?.querySelector("p, span")).toBeNull();
   });
 
-  it("updates the map marker as browser GPS position changes", () => {
-    const view = render(<App />);
-    const onPosition = watchPosition.mock.calls[0]?.[0];
-    expect(onPosition).toBeTypeOf("function");
-    act(() => onPosition?.(successfulPosition()));
-    expect(screen.getByRole("img", { name: /Your current GPS location, accuracy 17 metres/ })).toBeInTheDocument();
-
-    act(() => onPosition?.(successfulPosition(37.775, -122.419, 8)));
-    expect(screen.getByRole("img", { name: /Your current GPS location, accuracy 8 metres/ })).toBeInTheDocument();
-    view.unmount();
-    expect(clearWatch).toHaveBeenCalled();
+  it("updates the map marker from GPS requested by an explicit SOS action", async () => {
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition()));
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+    expect(screen.getByRole("img", { name: /GPS location snapshot, accuracy 17 metres/ })).toBeInTheDocument();
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
   it("activates a local SOS record with one tap", async () => {
@@ -195,13 +213,13 @@ describe("Emergency SOS UI", () => {
 
   it("keeps an offline SOS record pending locally after reconnect without an endpoint", async () => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition(37.775, -122.419, 8)));
     const user = userEvent.setup();
     render(<App />);
 
     expect(screen.getByText("OFFLINE")).toBeInTheDocument();
     await activateSos(user);
-    const onPosition = watchPosition.mock.calls[0]?.[0];
-    act(() => onPosition?.(successfulPosition(37.775, -122.419, 8)));
+    await screen.findByText("37.77500");
     const queued = JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null");
     expect(queued.items).toHaveLength(1);
     expect(queued.items[0].alert.events.some((event: { type: string }) => event.type === "offline_queued")).toBe(true);
@@ -220,11 +238,11 @@ describe("Emergency SOS UI", () => {
   });
 
   it("queues the active record and latest GPS snapshot when connectivity is interrupted", async () => {
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition()));
     const user = userEvent.setup();
     render(<App />);
-    const onPosition = watchPosition.mock.calls[0]?.[0];
-    act(() => onPosition?.(successfulPosition()));
     await activateSos(user);
+    await screen.findByText("37.77490");
 
     act(() => {
       Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
@@ -261,10 +279,9 @@ describe("Emergency SOS UI", () => {
   });
 
   it("shows simulated responder tracking only after GPS and a local SOS are available", async () => {
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition()));
     const user = userEvent.setup();
     render(<App />);
-    const onPosition = watchPosition.mock.calls[0]?.[0];
-    act(() => onPosition?.(successfulPosition()));
     await activateSos(user);
     await user.click(screen.getByRole("button", { name: "Start simulated response" }));
 
@@ -528,6 +545,26 @@ describe("Emergency SOS UI", () => {
     const activeEmergency = within(screen.getByRole("region", { name: "Active emergency" }));
     expect(activeEmergency.getByText("Location permission requested")).toBeInTheDocument();
     expect(activeEmergency.getByText("Location captured")).toBeInTheDocument();
+  });
+
+  it("requests a fresh SOS location instead of reusing Nearby Services coordinates", async () => {
+    getCurrentPosition
+      .mockImplementationOnce((success) => success(successfulPosition(37.7749, -122.4194)))
+      .mockImplementationOnce((success) => success(successfulPosition(37.8, -122.4)));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ elements: [] })));
+    const user = userEvent.setup();
+    render(<App />);
+    const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    await user.click(mainNavigation.getByRole("button", { name: "Nearby Services" }));
+    await user.click(screen.getByRole("button", { name: "Use my location" }));
+    await screen.findByRole("button", { name: "Refresh my location" });
+    await user.click(screen.getByRole("button", { name: "Return to SOS" }));
+    await activateSos(user);
+
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("37.80000")).toBeInTheDocument();
+    const savedAlerts = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts;
+    expect(savedAlerts[0].location).toMatchObject({ latitude: 37.8, longitude: -122.4 });
   });
 
   it("shows a clear denied-permission state without inventing coordinates", async () => {

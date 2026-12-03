@@ -5,7 +5,7 @@ export type LocationResult =
   | { kind: "success"; location: AlertLocation }
   | { kind: "denied" | "error" | "unsupported"; message: string };
 
-export type LiveLocationStatus = "requesting" | "available" | "denied" | "error" | "unsupported";
+export type LiveLocationStatus = "idle" | "requesting" | "available" | "denied" | "error" | "unsupported";
 
 const locationOptions: PositionOptions = {
   enableHighAccuracy: true,

@@ -5,6 +5,7 @@ import {
   Clock3,
   Check,
   HeartHandshake,
+  MapPin,
   Phone,
   ShieldCheck,
   Siren,
@@ -124,7 +125,7 @@ export function Dashboard({
         <div>
           <div className="eyebrow">{todayLabel} <span className="eyebrow-divider">/</span> YOUR SAFETY SPACE</div>
           <h1>{name ? `${greeting}, ${name}` : "Your safety space"} <span className="wave">✦</span></h1>
-          <p>Manage your safety plan and live location.</p>
+          <p>Manage your safety plan and location when you request it.</p>
         </div>
         <div className="heading-side-note"><span className="status-pulse" /> Personal SOS dashboard</div>
       </header>
@@ -295,6 +296,7 @@ export function Dashboard({
         <div className="quick-actions-label"><span className="card-overline">QUICK ACTIONS</span><span>Plan ahead, feel prepared.</span></div>
         <button className="quick-action" onClick={() => onNavigate("Emergency actions")} type="button"><span className="quick-action-icon quick-action-icon--red"><Phone size={17} /></span><span>Emergency numbers</span><ArrowRight size={15} /></button>
         <button className="quick-action" onClick={() => onNavigate("Trusted contacts")} type="button"><span className="quick-action-icon quick-action-icon--violet"><UsersRound size={17} /></span><span>Update your circle</span><ArrowRight size={15} /></button>
+        <button className="quick-action" onClick={() => onNavigate("Nearby Services")} type="button"><span className="quick-action-icon quick-action-icon--violet"><MapPin size={17} /></span><span>Nearby services</span><ArrowRight size={15} /></button>
         <button className="quick-action quick-action--bystander" onClick={() => onNavigate("Bystander Mode")} type="button"><span className="quick-action-icon quick-action-icon--red"><HeartHandshake size={17} /></span><span>Help someone</span><ArrowRight size={15} /></button>
       </section>
     </div>

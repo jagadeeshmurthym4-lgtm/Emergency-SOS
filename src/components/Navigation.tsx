@@ -3,6 +3,7 @@ import {
   ClipboardList,
   HeartHandshake,
   LayoutDashboard,
+  MapPinned,
   PhoneCall,
   Settings,
   Shield,
@@ -14,6 +15,7 @@ import type { Screen } from "../types";
 
 const navigation: { label: Screen; icon: LucideIcon }[] = [
   { label: "Overview", icon: LayoutDashboard },
+  { label: "Nearby Services", icon: MapPinned },
   { label: "Trusted contacts", icon: UsersRound },
   { label: "Alert history", icon: ClipboardList },
   { label: "Bystander Mode", icon: HeartHandshake },

@@ -310,15 +310,29 @@ describe("Emergency SOS UI", () => {
     expect(within(screen.getByRole("dialog")).getByText("Person needs first aid")).toBeInTheDocument();
   });
 
-  it("provides large-text and high-contrast controls", async () => {
+  it("increases and decreases the text zoom above its readable default", async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
+    const appShell = container.querySelector(".app-shell");
+    const decreaseButton = screen.getByRole("button", { name: "Decrease text size" });
+    const increaseButton = screen.getByRole("button", { name: "Increase text size" });
 
-    await user.click(screen.getByRole("button", { name: "Toggle large text" }));
+    expect(appShell).toHaveStyle({ "--text-zoom": "1" });
+    expect(decreaseButton).toBeDisabled();
+    await user.click(increaseButton);
+    expect(appShell).toHaveClass("app-shell--large-text");
+    expect(appShell).toHaveStyle({ "--text-zoom": "1.1" });
+    await user.click(increaseButton);
+    expect(appShell).toHaveStyle({ "--text-zoom": "1.2" });
+    await user.click(decreaseButton);
+    expect(appShell).toHaveStyle({ "--text-zoom": "1.1" });
+    await user.click(decreaseButton);
+    expect(appShell).not.toHaveClass("app-shell--large-text");
+    expect(appShell).toHaveStyle({ "--text-zoom": "1" });
+
     await user.click(screen.getByRole("button", { name: "Toggle high contrast" }));
 
-    expect(container.querySelector(".app-shell")).toHaveClass("app-shell--large-text", "app-shell--high-contrast");
-    expect(screen.getByRole("button", { name: "Toggle large text" })).toHaveAttribute("aria-pressed", "true");
+    expect(appShell).toHaveClass("app-shell--high-contrast");
     expect(screen.getByRole("button", { name: "Toggle high contrast" })).toHaveAttribute("aria-pressed", "true");
   });
 

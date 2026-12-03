@@ -726,9 +726,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .bystander-submit { min-height: 48px; justify-self: start; padding: 0 18px; font-size: 12px; }
 .active-alert-notes p, .alert-detail-notes p { margin: 0; color: #35475d; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .active-alert-notes, .alert-detail-notes { grid-column: 1 / -1; }
-.app-shell--large-text :is(.page-heading p, .sos-copy p, .card-subtext, .network-banner, .pending-records, .pending-records button, .pending-record-main span, .pending-record-state span, .voice-controls p, .responder-tracking p, .bystander-form > label, .bystander-form select, .bystander-form textarea, .incident-location-heading span, .incident-location-result, .bystander-local-note, .active-emergency-disclaimer, .setting-copy span, .contact-row-main span, .contact-row-phone) { font-size: 1.15em !important; }
-.app-shell--large-text .page-heading h1 { font-size: 1.8em; }
-.app-shell--large-text button { min-height: max(44px, 2.8em); }
 .app-shell--high-contrast { --ink: #000; --muted: #263448; --line: #778191; }
 .app-shell--high-contrast .surface-card, .app-shell--high-contrast .world-map-card, .app-shell--high-contrast .bystander-card, .app-shell--high-contrast .pending-records { border-color: #6c7786; }
 .app-shell--high-contrast :is(.page-heading h1, .page-heading p, .sos-copy p, .card-subtext, .voice-controls-copy p, .responder-tracking p, .incident-location-heading span, .incident-location-result, .bystander-local-note, .app-footer, .topbar-context, .active-alert-meta span, .active-alert-meta code, .active-alert-meta time, .setting-copy span) { color: #172338; }
@@ -827,4 +824,213 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .map-location-status { font-size: 7px; }
   .world-map-heading { align-items: flex-start; }
   .topbar-actions { gap: 7px; }
+}
+
+.app-shell {
+  --copy-size: clamp(16px, calc(16px + .14vw), 18px);
+  --control-size: clamp(17px, calc(16.5px + .14vw), 18px);
+  font-size: calc(18px * var(--text-zoom, 1));
+  line-height: 1.5;
+}
+
+.app-shell :where(div, p, li, label, input:not([type="checkbox"]):not([type="radio"]), textarea, select, button, a, time, small, strong, span, code, summary, legend, dt, dd, th, td) {
+  font-size: calc(var(--copy-size) * var(--text-zoom, 1)) !important;
+  line-height: 1.5 !important;
+}
+
+.app-shell :where(button) {
+  min-height: 44px !important;
+  font-size: calc(var(--control-size) * var(--text-zoom, 1)) !important;
+  line-height: 1.25 !important;
+}
+
+.app-shell :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  min-height: 48px !important;
+  font-size: calc(var(--control-size) * var(--text-zoom, 1)) !important;
+}
+
+.app-shell :where(h1, h2, h3) {
+  line-height: 1.2 !important;
+  overflow-wrap: anywhere;
+}
+
+.app-shell h1 { font-size: calc(30px * var(--text-zoom, 1)) !important; }
+.app-shell h2 { font-size: calc(23px * var(--text-zoom, 1)) !important; }
+.app-shell h3 { font-size: calc(20px * var(--text-zoom, 1)) !important; }
+.app-shell .sos-copy h2 { font-size: calc(30px * var(--text-zoom, 1)) !important; }
+.app-shell :where(.section-title-row h2, .modal-heading h2, .world-map-heading h2, .active-emergency-title h2, .voice-controls-copy h2, .responder-tracking h2, .actions-banner h2) {
+  font-size: calc(22px * var(--text-zoom, 1)) !important;
+}
+.app-shell .sos-button-inner strong { font-size: calc(22px * var(--text-zoom, 1)) !important; }
+.app-shell .sos-button-inner small { font-size: calc(16px * var(--text-zoom, 1)) !important; }
+.app-shell .actions-banner-number { font-size: calc(48px * var(--text-zoom, 1)) !important; }
+.app-shell .number-card-copy strong { font-size: calc(21px * var(--text-zoom, 1)) !important; }
+.app-shell .stat-value { font-size: calc(24px * var(--text-zoom, 1)) !important; }
+
+.app-shell :where(.nav-item, .topbar-context, .topbar-help, .topbar-profile) {
+  font-size: calc(17px * var(--text-zoom, 1)) !important;
+}
+.app-shell .mobile-nav-item span {
+  font-size: calc(15px * var(--text-zoom, 1)) !important;
+  line-height: 1.2 !important;
+}
+
+.app-shell :where(.eyebrow, .card-overline, .sos-kicker, .demo-tag) {
+  letter-spacing: .04em;
+  line-height: 1.3 !important;
+  overflow-wrap: anywhere;
+}
+.app-shell .demo-tag { white-space: normal; }
+.app-shell .status-badge {
+  max-width: 100%;
+  line-height: 1.25 !important;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.app-shell :where(.contact-row, .history-row, .history-activity, .history-date, .alert-detail-grid, .profile-details, .section-title-row, .contacts-section-head, .history-card-head, .world-map-heading) {
+  min-width: 0;
+}
+.app-shell :where(.section-title-row, .contacts-section-head, .history-card-head, .world-map-heading) {
+  flex-wrap: wrap;
+}
+.app-shell :where(.contact-row-main, .contact-row-tags, .contact-row-phone, .setting-copy, .profile-details > div, .number-card-copy) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-shell .history-row > * { min-width: 0; }
+.app-shell .history-location { overflow-wrap: anywhere; }
+.app-shell .active-alert-meta code,
+.app-shell .alert-detail-grid code { overflow-wrap: anywhere; }
+.app-shell .app-footer { flex-wrap: wrap; gap: 10px 24px; }
+.app-shell .topbar {
+  height: auto;
+  min-height: 69px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.app-shell .topbar-actions { min-width: 0; flex-wrap: wrap; gap: 8px; }
+.app-shell .text-zoom-controls { display: inline-flex; gap: 4px; }
+.app-shell .accessibility-toggle { min-width: 44px; min-height: 44px; padding: 0 9px; }
+.app-shell :where(.text-icon-button, .icon-button, .history-view-button, .contact-call-button, .number-action, .topbar-notification, .world-map-controls button) {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.app-shell .icon-button { height: 44px; }
+.app-shell .contact-call-button { height: 44px; }
+.app-shell .history-view-button { height: 44px; }
+.app-shell .number-action { height: 44px; }
+.app-shell .world-map-controls button { height: 44px; }
+.app-shell :where(.primary-button, .secondary-button, .danger-button) { min-height: 48px !important; }
+.app-shell :where(.contact-form input, .profile-form input, .bystander-form select) { height: auto; }
+.app-shell .contact-form label,
+.app-shell .profile-form > label,
+.app-shell .bystander-form > label { line-height: 1.45 !important; }
+.app-shell .modal-actions { flex-wrap: wrap; }
+.app-shell .modal-card { max-width: min(100%, 560px); }
+
+@media (max-width: 850px) {
+  .app-shell h1 { font-size: calc(28px * var(--text-zoom, 1)) !important; }
+  .app-shell .sos-hero { gap: 10px; }
+  .app-shell .contact-row {
+    grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr) max-content;
+    grid-template-areas: "avatar main tags actions" "avatar main selection selection";
+  }
+  .app-shell .contact-row > .avatar { grid-area: avatar; }
+  .app-shell .contact-row-main { grid-area: main; }
+  .app-shell .contact-row-tags { grid-area: tags; }
+  .app-shell .contact-selection { grid-area: selection; justify-self: end; }
+  .app-shell .contact-row-actions { grid-area: actions; }
+  .app-shell .contact-row-actions { gap: 2px; }
+  .app-shell .contact-row-actions .icon-button { width: 40px; min-width: 40px; }
+}
+
+@media (max-width: 620px) {
+  .app-shell h1 { font-size: calc(27px * var(--text-zoom, 1)) !important; }
+  .app-shell .topbar { min-height: 64px; padding: 8px 14px; }
+  .app-shell .topbar-context > span:not(.topbar-context-mark),
+  .app-shell .topbar-slash { display: none; }
+  .app-shell .topbar-context strong { max-width: none; }
+  .app-shell .main-content { padding-bottom: 24px; }
+  .app-shell .app-main { padding-bottom: 92px; }
+  .app-shell .mobile-nav {
+    height: auto;
+    min-height: 76px;
+    padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
+  }
+  .app-shell .mobile-nav-item { min-height: 58px; }
+  .app-shell .app-footer { align-items: flex-start; flex-direction: column; }
+  .app-shell .modal-backdrop { align-items: start; padding: 12px; }
+  .app-shell .modal-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
+  .app-shell .history-row { grid-template-columns: minmax(0, 1fr) max-content 44px; }
+  .app-shell .history-activity strong { white-space: normal; }
+  .app-shell .history-date strong { white-space: normal; }
+  .app-shell .number-card-copy { overflow-wrap: anywhere; }
+  .app-shell .world-map-heading { align-items: flex-start; }
+  .app-shell .sos-hero {
+    min-height: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 18px 18px 160px;
+  }
+  .app-shell .sos-copy { width: 100%; min-width: 0; max-width: 100%; }
+  .app-shell .sos-copy h2 { font-size: calc(27px * var(--text-zoom, 1)) !important; }
+  .app-shell .sos-control-wrap {
+    position: absolute;
+    right: 18px;
+    bottom: 12px;
+    flex: 0 0 128px;
+    width: 128px;
+    height: 145px;
+    margin: 0;
+    transform: scale(.88);
+    transform-origin: bottom right;
+  }
+  .app-shell .sos-caption { display: none; }
+  .app-shell .contact-row {
+    grid-template-columns: 35px minmax(0, 1fr) max-content;
+    grid-template-areas: "avatar main actions" ". tags selection";
+  }
+  .app-shell .contact-row-actions { grid-area: actions; }
+  .app-shell .contact-selection { grid-area: selection; justify-self: end; }
+}
+
+@media (max-width: 380px) {
+  .app-shell .topbar-context-mark { display: none; }
+  .app-shell .topbar-context strong { max-width: 115px; }
+  .app-shell .topbar-actions { gap: 5px; }
+  .app-shell .accessibility-toggle { min-width: 42px; padding: 0 6px; }
+  .app-shell .screen-stack > *,
+  .app-shell .page-heading > * { min-width: 0; }
+  .app-shell .heading-count { flex-wrap: wrap; justify-content: flex-end; }
+  .app-shell .heading-count-number { flex: 0 0 24px; }
+  .app-shell .heading-count > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .app-shell .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .sos-hero {
+    min-height: 260px;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    padding: 18px 13px;
+  }
+  .app-shell .sos-copy { width: auto; min-width: 0; max-width: calc(100% - 128px); }
+  .app-shell .sos-copy h2 { font-size: calc(26px * var(--text-zoom, 1)) !important; }
+  .app-shell .sos-control-wrap {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    bottom: auto;
+    flex-basis: 110px;
+    width: 110px;
+    height: 145px;
+    margin: 0;
+    transform: translateY(-50%) scale(.78);
+    transform-origin: right center;
+  }
+  .app-shell .number-grid { grid-template-columns: 1fr; }
+  .app-shell .contact-row { grid-template-columns: 35px minmax(0, 1fr) max-content; }
+  .app-shell .contact-row-actions .icon-button { width: 40px; min-width: 40px; }
+  .app-shell .mobile-nav-item span { font-size: calc(14px * var(--text-zoom, 1)) !important; }
 }

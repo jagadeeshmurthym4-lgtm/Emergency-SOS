@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CircleHelp, UserRound } from "lucide-react";
 import { Modal } from "./components/Modal";
 import { MobileNavigation, Sidebar } from "./components/Navigation";
@@ -24,8 +24,12 @@ import {
 import type { AlertEvent, AlertRecord, Contact, IncidentType, LocationState, Screen } from "./types";
 
 type Notice = { title: string; message: string };
+type AppShellStyle = CSSProperties & { "--text-zoom": number };
 const SOS_COOLDOWN_MS = 30_000;
 const SOS_SYNC_ENDPOINT = import.meta.env.VITE_SOS_SYNC_ENDPOINT ?? null;
+const MIN_TEXT_ZOOM = 1;
+const MAX_TEXT_ZOOM = 1.3;
+const TEXT_ZOOM_STEP = 0.1;
 
 function createEvent(type: AlertEvent["type"], message: string, timestamp = new Date().toISOString()): AlertEvent {
   return { id: createId("event"), type, timestamp, message };
@@ -48,7 +52,7 @@ export default function App() {
   const [offlineQueueItems, setOfflineQueueItems] = useState<OfflineQueueItem[]>(initialOfflineQueue.items);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [isRetryingQueue, setIsRetryingQueue] = useState(false);
-  const [largeText, setLargeText] = useState(false);
+  const [textZoom, setTextZoom] = useState(MIN_TEXT_ZOOM);
   const [highContrast, setHighContrast] = useState(false);
   const alertsRef = useRef(initialAlerts.alerts);
   const liveLocationRef = useRef<AlertRecord["location"]>(null);
@@ -108,6 +112,13 @@ export default function App() {
 
   function showNotice(title: string, message: string) {
     setNotice({ title, message });
+  }
+
+  function changeTextZoom(direction: -1 | 1) {
+    setTextZoom((current) => Number(Math.min(
+      MAX_TEXT_ZOOM,
+      Math.max(MIN_TEXT_ZOOM, current + direction * TEXT_ZOOM_STEP),
+    ).toFixed(2)));
   }
 
   async function retryPendingQueue() {
@@ -430,14 +441,19 @@ export default function App() {
     }
   }
 
+  const appShellStyle: AppShellStyle = { "--text-zoom": textZoom };
+
   return (
-    <div className={`app-shell${largeText ? " app-shell--large-text" : ""}${highContrast ? " app-shell--high-contrast" : ""}`}>
+    <div className={`app-shell${textZoom > MIN_TEXT_ZOOM ? " app-shell--large-text" : ""}${highContrast ? " app-shell--high-contrast" : ""}`} style={appShellStyle}>
       <Sidebar active={activeScreen} onNavigate={setActiveScreen} profileName={profile.name} />
       <div className="app-main">
         <header className="topbar">
           <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{activeScreen}</strong></div>
           <div className="topbar-actions">
-            <button aria-label="Toggle large text" aria-pressed={largeText} className="accessibility-toggle" onClick={() => setLargeText((current) => !current)} type="button">A+</button>
+            <div aria-label="Text size controls" className="text-zoom-controls" role="group">
+              <button aria-label="Decrease text size" className="accessibility-toggle" disabled={textZoom <= MIN_TEXT_ZOOM} onClick={() => changeTextZoom(-1)} type="button">A−</button>
+              <button aria-label="Increase text size" className="accessibility-toggle" disabled={textZoom >= MAX_TEXT_ZOOM} onClick={() => changeTextZoom(1)} type="button">A+</button>
+            </div>
             <button aria-label="Toggle high contrast" aria-pressed={highContrast} className="accessibility-toggle" onClick={() => setHighContrast((current) => !current)} type="button"><span aria-hidden="true">◐</span><span className="accessibility-toggle-label">Contrast</span></button>
             <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS records are saved locally. A configured same-origin endpoint may receive saved records; this app does not dispatch emergency services. GPS uses your browser, OpenStreetMap supplies map tiles, and profile details stay in page memory.")} type="button"><CircleHelp size={17} /><span>About</span></button>
             <button aria-label="Open profile" className="topbar-profile" onClick={() => setActiveScreen("Profile")} type="button"><UserRound size={17} /><span className="topbar-profile-name">{profile.name || "Profile"}</span></button>

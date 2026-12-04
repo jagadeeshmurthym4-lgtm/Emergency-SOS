@@ -113,7 +113,7 @@ export function VoiceControls({
     if (command.includes("help someone") || command.includes("bystander mode")) {
       setPending(null);
       onNavigate("Bystander Mode");
-      announce("Opening Help Someone. You can save a local incident report.");
+      announce("Opening Help someone. You can save a local incident report.");
       return;
     }
 
@@ -173,7 +173,7 @@ export function VoiceControls({
         <span className="card-overline">VOICE & ACCESSIBILITY</span>
         <h2>Hands-free help</h2>
         <p>Use the microphone for voice commands or the touch controls.</p>
-        <p className="voice-command-list">Try: “Activate SOS”, “Cancel SOS”, “Help Someone”, or “Where am I”.</p>
+        <p className="voice-command-list">Try: “Activate SOS”, “Cancel SOS”, “Help someone”, or “Where am I”.</p>
       </div>
       <div className="voice-controls-actions">
         {Recognition ? (

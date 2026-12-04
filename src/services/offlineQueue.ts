@@ -84,6 +84,14 @@ export function loadOfflineQueue(storage?: StorageLike): OfflineQueueLoadResult 
   }
 }
 
+export function saveOfflineQueueItems(items: OfflineQueueItem[], storage?: StorageLike): string | null {
+  try {
+    return saveQueue(items, storage ?? window.localStorage);
+  } catch {
+    return "The offline queue could not be saved. Check available browser storage.";
+  }
+}
+
 export function enqueueOfflineRecord(alert: AlertRecord, storage?: StorageLike): string | null {
   try {
     const target = storage ?? window.localStorage;

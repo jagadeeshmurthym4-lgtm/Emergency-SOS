@@ -1,10 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2, UserRound } from "lucide-react";
-
-export type UserProfile = {
-  name: string;
-  phoneNumbers: string[];
-};
+import { saveProfile as persistProfile, type UserProfile } from "../services/profile";
 
 type ProfileProps = {
   profile: UserProfile;
@@ -16,6 +12,12 @@ export function Profile({ profile, onSave }: ProfileProps) {
   const [phoneNumbers, setPhoneNumbers] = useState(profile.phoneNumbers.length ? profile.phoneNumbers : [""]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [bloodGroup, setBloodGroup] = useState(profile.bloodGroup);
+  const [allergies, setAllergies] = useState(profile.allergies);
+  const [medications, setMedications] = useState(profile.medications);
+  const [iceNotes, setIceNotes] = useState(profile.iceNotes);
+  const [persistLocally, setPersistLocally] = useState(profile.persistLocally);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   function updatePhone(index: number, value: string) {
     setPhoneNumbers((current) => current.map((phone, phoneIndex) => phoneIndex === index ? value : phone));
@@ -33,9 +35,20 @@ export function Profile({ profile, onSave }: ProfileProps) {
       return;
     }
 
-    onSave({ name: name.trim(), phoneNumbers: numbers });
+    const updatedProfile = {
+      name: name.trim(),
+      phoneNumbers: numbers,
+      bloodGroup: bloodGroup.trim(),
+      allergies: allergies.trim(),
+      medications: medications.trim(),
+      iceNotes: iceNotes.trim(),
+      persistLocally,
+    };
+    const persistenceError = persistProfile(updatedProfile);
+    onSave(updatedProfile);
+    setSaveError(persistenceError);
     setError(null);
-    setSaved(true);
+    setSaved(!persistenceError);
   }
 
   return (
@@ -65,9 +78,21 @@ export function Profile({ profile, onSave }: ProfileProps) {
             ))}
             <button className="subtle-link profile-add-phone" onClick={() => setPhoneNumbers((current) => [...current, ""])} type="button"><Plus size={15} /> Add another number</button>
           </fieldset>
+          <fieldset className="medical-id-fields">
+            <legend>Medical ID <span>Optional · stored on this device only</span></legend>
+            <label>Blood group<input maxLength={20} onChange={(event) => setBloodGroup(event.target.value)} placeholder="e.g. O positive" value={bloodGroup} /></label>
+            <label>Allergies<textarea maxLength={500} onChange={(event) => setAllergies(event.target.value)} placeholder="List known allergies" value={allergies} /></label>
+            <label>Medications<textarea maxLength={500} onChange={(event) => setMedications(event.target.value)} placeholder="List current medications" value={medications} /></label>
+            <label>ICE notes<textarea maxLength={500} onChange={(event) => setIceNotes(event.target.value)} placeholder="Other information responders should know" value={iceNotes} /></label>
+          </fieldset>
+          <label className="profile-persistence-option">
+            <input checked={persistLocally} onChange={(event) => { setPersistLocally(event.target.checked); setSaved(false); }} type="checkbox" />
+            <span>Save profile and Medical ID on this device for future visits</span>
+          </label>
           {error && <p className="contact-form-error" role="alert">{error}</p>}
+          {saveError && <p className="contact-form-error" role="alert">{saveError}</p>}
           {saved && <p className="profile-save-status" role="status">Profile saved for this session.</p>}
-          <p className="form-hint">Profile details stay in memory while this page is open and are cleared when you close or reload it.</p>
+          <p className="form-hint">Without the opt-in above, profile details remain in memory only. Browser storage is not encrypted.</p>
           <div className="modal-actions"><button className="primary-button" type="submit">Save profile</button></div>
         </form>
       </section>

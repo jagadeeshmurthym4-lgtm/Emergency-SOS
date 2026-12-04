@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2, UserRound } from "lucide-react";
+import type { MedicalId } from "../services/localData";
 
 export type UserProfile = {
   name: string;
@@ -8,12 +9,16 @@ export type UserProfile = {
 
 type ProfileProps = {
   profile: UserProfile;
-  onSave: (profile: UserProfile) => void;
+  medicalId: MedicalId;
+  optedIn: boolean;
+  onSave: (profile: UserProfile, medicalId: MedicalId, optedIn: boolean) => string | null;
 };
 
-export function Profile({ profile, onSave }: ProfileProps) {
+export function Profile({ profile, medicalId: savedMedicalId, optedIn: savedOptIn, onSave }: ProfileProps) {
   const [name, setName] = useState(profile.name);
   const [phoneNumbers, setPhoneNumbers] = useState(profile.phoneNumbers.length ? profile.phoneNumbers : [""]);
+  const [medicalId, setMedicalId] = useState(savedMedicalId);
+  const [optedIn, setOptedIn] = useState(savedOptIn);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -33,7 +38,12 @@ export function Profile({ profile, onSave }: ProfileProps) {
       return;
     }
 
-    onSave({ name: name.trim(), phoneNumbers: numbers });
+    const saveError = onSave({ name: name.trim(), phoneNumbers: numbers }, medicalId, optedIn);
+    if (saveError) {
+      setError(saveError);
+      setSaved(false);
+      return;
+    }
     setError(null);
     setSaved(true);
   }
@@ -41,7 +51,7 @@ export function Profile({ profile, onSave }: ProfileProps) {
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">YOUR DETAILS <span className="eyebrow-divider">/</span> PRIVATE TO THIS SESSION</div><h1>Profile</h1><p>Add your name and phone numbers for this browser session.</p></div>
+        <div><div className="eyebrow">YOUR DETAILS <span className="eyebrow-divider">/</span> LOCAL WITH OPT-IN</div><h1>Profile</h1><p>Add your name and phone numbers for this browser session, or opt in to keep them on this device.</p></div>
       </header>
 
       <section className="surface-card profile-card">
@@ -65,9 +75,30 @@ export function Profile({ profile, onSave }: ProfileProps) {
             ))}
             <button className="subtle-link profile-add-phone" onClick={() => setPhoneNumbers((current) => [...current, ""])} type="button"><Plus size={15} /> Add another number</button>
           </fieldset>
+          <fieldset className="medical-id-fields">
+            <legend>Medical ID · optional</legend>
+            <label className="medical-id-opt-in">
+              <input checked={optedIn} onChange={(event) => setOptedIn(event.target.checked)} type="checkbox" />
+              <span>Opt in to save my profile and Medical ID on this device</span>
+            </label>
+            <p className="form-hint">Only saved after you opt in and choose Save profile. These details stay in this browser and are not sent to emergency services.</p>
+            {optedIn && (
+              <div className="medical-id-inputs">
+                <label>Blood group
+                  <select onChange={(event) => setMedicalId((current) => ({ ...current, bloodGroup: event.target.value }))} value={medicalId.bloodGroup}>
+                    <option value="">Not provided</option>
+                    {["A+", "A−", "B+", "B−", "AB+", "AB−", "O+", "O−", "Unknown"].map((group) => <option key={group} value={group}>{group}</option>)}
+                  </select>
+                </label>
+                <label>Allergies<textarea maxLength={1000} onChange={(event) => setMedicalId((current) => ({ ...current, allergies: event.target.value }))} value={medicalId.allergies} /></label>
+                <label>Medications<textarea maxLength={1000} onChange={(event) => setMedicalId((current) => ({ ...current, medications: event.target.value }))} value={medicalId.medications} /></label>
+                <label>ICE notes<textarea maxLength={1000} onChange={(event) => setMedicalId((current) => ({ ...current, iceNotes: event.target.value }))} value={medicalId.iceNotes} /></label>
+              </div>
+            )}
+          </fieldset>
           {error && <p className="contact-form-error" role="alert">{error}</p>}
           {saved && <p className="profile-save-status" role="status">Profile saved for this session.</p>}
-          <p className="form-hint">Profile details stay in memory while this page is open and are cleared when you close or reload it.</p>
+          {!optedIn && <p className="form-hint">Without opt-in, profile details stay in memory while this page is open and are cleared when you close or reload it.</p>}
           <div className="modal-actions"><button className="primary-button" type="submit">Save profile</button></div>
         </form>
       </section>

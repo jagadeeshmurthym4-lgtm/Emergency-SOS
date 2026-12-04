@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -25,6 +25,8 @@ type DashboardProps = {
   contacts: Contact[];
   activeAlert: AlertRecord | null;
   cooldownRemaining: number;
+  holdSeconds: number;
+  voiceCommandsEnabled: boolean;
   liveLocation: AlertRecord["location"];
   liveLocationError: string | null;
   liveLocationStatus: LiveLocationStatus;
@@ -45,6 +47,8 @@ export function Dashboard({
   contacts,
   activeAlert,
   cooldownRemaining,
+  holdSeconds,
+  voiceCommandsEnabled,
   liveLocation,
   liveLocationError,
   liveLocationStatus,
@@ -60,6 +64,8 @@ export function Dashboard({
   onDismissNotice,
 }: DashboardProps) {
   const [responderSimulation, setResponderSimulation] = useState<ResponderSimulation | null>(null);
+  const [holdingSos, setHoldingSos] = useState(false);
+  const holdTimerRef = useRef<number | null>(null);
   const now = new Date();
   const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
   const todayLabel = new Intl.DateTimeFormat("en-IN", {
@@ -69,8 +75,7 @@ export function Dashboard({
   }).format(now).toUpperCase();
   const recentEvents = alerts
     .flatMap((alert) => alert.events.map((event) => ({ alert, event })))
-    .sort((left, right) => Date.parse(right.event.timestamp) - Date.parse(left.event.timestamp))
-    .slice(0, 2);
+    .slice(-2);
   const recentAlerts = [...alerts]
     .sort((left, right) => Date.parse(right.activatedAt) - Date.parse(left.activatedAt))
     .slice(0, 2);
@@ -106,6 +111,22 @@ export function Dashboard({
     setResponderSimulation(null);
   }
 
+  function cancelSosHold() {
+    if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = null;
+    setHoldingSos(false);
+  }
+
+  function beginSosHold() {
+    if (activeAlert || cooldownRemaining > 0 || holdTimerRef.current !== null) return;
+    setHoldingSos(true);
+    holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null;
+      setHoldingSos(false);
+      onActivate();
+    }, holdSeconds * 1_000);
+  }
+
   const responderStatus = responderSimulation
     ? responderSimulation.stage === "assigned"
       ? "Assigned"
@@ -124,7 +145,7 @@ export function Dashboard({
       <header className="page-heading page-heading--dashboard">
         <div>
           <div className="eyebrow">{todayLabel} <span className="eyebrow-divider">/</span> YOUR SAFETY SPACE</div>
-          <h1>{name ? `${greeting}, ${name}` : "Your safety space"} <span className="wave">✦</span></h1>
+          <h1>{name ? `${greeting}, ${name}` : "Your safety space"} <svg aria-hidden="true" className="wave-icon" fill="none" viewBox="0 0 20 20"><path d="m10 1.5 1.7 5.2 5.2 1.7-5.2 1.7L10 15.3l-1.7-5.2-5.2-1.7 5.2-1.7L10 1.5Z" fill="currentColor" /><path d="m16.1 12.8.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8.8-2.4Z" fill="currentColor" /></svg></h1>
           <p>Manage your safety plan and location when you request it.</p>
         </div>
         <div className="heading-side-note"><span className="status-pulse" /> Personal SOS dashboard</div>
@@ -135,36 +156,53 @@ export function Dashboard({
         <div className="sos-hero-orb sos-hero-orb--two" />
         <div className="sos-copy">
           <span className="sos-kicker"><span className="sos-kicker-dot" /> YOUR PERSONAL SAFETY PLAN</span>
-          <h2>Help is one tap<br />away.</h2>
-          <p>Start an SOS record. GPS is included when available.</p>
+          <h2>Help is close<br />at hand.</h2>
+          <p id="sos-hold-instructions">Hold the SOS button for {holdSeconds} seconds to create a local record. No emergency services are contacted.</p>
         </div>
         <div className="sos-control-wrap">
           <button
+            aria-describedby="sos-hold-instructions"
             aria-label={activeAlert ? "SOS alert is already active" : "Activate SOS"}
-            className={`sos-button ${activeAlert ? "sos-button--active" : ""}`}
+            className={`sos-button ${activeAlert ? "sos-button--active" : ""}${holdingSos ? " sos-button--holding" : ""}`}
             disabled={Boolean(activeAlert) || cooldownRemaining > 0}
-            onClick={onActivate}
+            onContextMenu={(event) => event.preventDefault()}
+            onKeyDown={(event) => {
+              if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+                event.preventDefault();
+                beginSosHold();
+              }
+            }}
+            onKeyUp={(event) => {
+              if (event.key === " " || event.key === "Enter") cancelSosHold();
+            }}
+            onPointerCancel={cancelSosHold}
+            onPointerDown={(event) => {
+              if (event.button === 0) beginSosHold();
+            }}
+            onPointerLeave={cancelSosHold}
+            onPointerUp={cancelSosHold}
             type="button"
           >
-            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : cooldownRemaining > 0 ? `${Math.ceil(cooldownRemaining / 1_000)} SEC` : "ACTIVATE"}</small></span>
+            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : cooldownRemaining > 0 ? `${Math.ceil(cooldownRemaining / 1_000)} SEC` : holdingSos ? "KEEP HOLDING" : `HOLD ${holdSeconds} SEC`}</small></span>
           </button>
           <span className="sos-ring sos-ring--one" />
           <span className="sos-ring sos-ring--two" />
-          <span className="sos-caption"><span className="sos-caption-dot" /> {activeAlert ? "Local record active" : cooldownRemaining > 0 ? "Cooldown after last SOS" : "One tap · local SOS record"}</span>
         </div>
       </section>
 
       {notice && <div className="activation-notice" role="status"><span>{notice}</span><button aria-label="Dismiss SOS status" onClick={onDismissNotice} type="button">Dismiss</button></div>}
 
-      <VoiceControls
-        activeAlertId={activeAlert?.id ?? null}
-        cooldownRemaining={cooldownRemaining}
-        location={liveLocation}
-        locationStatus={liveLocationStatus}
-        onActivate={onActivate}
-        onCancel={onCancel}
-        onNavigate={onNavigate}
-      />
+      {voiceCommandsEnabled && (
+        <VoiceControls
+          activeAlertId={activeAlert?.id ?? null}
+          cooldownRemaining={cooldownRemaining}
+          location={liveLocation}
+          locationStatus={liveLocationStatus}
+          onActivate={onActivate}
+          onCancel={onCancel}
+          onNavigate={onNavigate}
+        />
+      )}
 
       <section aria-label="Simulated responder tracking" className="surface-card responder-tracking">
         <div>

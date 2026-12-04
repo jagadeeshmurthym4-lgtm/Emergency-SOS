@@ -60,6 +60,8 @@ export function Modal({ title, eyebrow, onClose, children, size = "normal" }: Mo
   return (
     <div className="modal-backdrop" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
+    }} onTouchMove={(event) => {
+      if (event.target === event.currentTarget) event.preventDefault();
     }}>
       <section
         aria-labelledby="modal-title"

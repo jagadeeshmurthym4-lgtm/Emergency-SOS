@@ -247,8 +247,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .selected-for-alerts-badge { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 5px; color: #528471; background: #ebf6ef; font-size: 7px; font-weight: 700; white-space: nowrap; }
 .selected-contacts-empty { margin: 12px 0 8px; color: #99a4b1; font-size: 8px; line-height: 1.5; }
 .form-hint { margin: -2px 0 0; color: #9aa4b0; font-size: 8px; }
-.modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: #111d2d77; backdrop-filter: blur(3px); }
-.modal-card { width: min(100%, 430px); padding: 22px; border: 1px solid #e8edf2; border-radius: 14px; background: #fff; box-shadow: 0 24px 70px #11203435; animation: modal-in .16s ease-out; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: rgb(17 29 45 / 82%); backdrop-filter: blur(3px); }
+.modal-card { width: min(100%, 430px); padding: 22px; border: 1px solid #e8edf2; border-radius: 14px; background: #fff; color: #172338; box-shadow: 0 24px 70px #11203435; animation: modal-in .16s ease-out; }
 .modal-card--wide { width: min(100%, 560px); }
 @keyframes modal-in { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -331,6 +331,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .alert-detail-location strong { display: flex; align-items: center; gap: 5px; }
 .alert-detail-location svg { color: #d68175; }
 .actions-banner { min-height: 124px; display: flex; align-items: center; gap: 14px; padding: 21px 24px; border-radius: 13px; color: #fff; background: linear-gradient(110deg, #17263c, #293952); }
+.actions-banner--primary { width: 100%; border: 0; text-align: left; cursor: pointer; }
+.actions-banner--primary:hover { filter: brightness(1.08); }
+.actions-banner--primary:focus-visible { outline-color: #fff; }
 .actions-banner-icon { width: 39px; height: 39px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #ffffff21; border-radius: 11px; color: #ff888a; background: #ffffff0d; }
 .actions-banner .card-overline { color: #adbac9; }
 .actions-banner h2 { margin: 6px 0 4px; font: 700 16px "Manrope", sans-serif; letter-spacing: -.35px; }
@@ -389,8 +392,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .toggle-input:checked { background: #5cb08e; }
 .toggle-input:checked::before { transform: translateX(13px); }
 .settings-footnote { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: #a0a9b4; font-size: 8px; }
-.settings-footer { padding: 0 2px; color: #a4adb8; text-align: center; font-size: 8px; }
-.settings-footer span { margin: 0 5px; color: #d0d5dc; }
 .mobile-nav { display: none; }
 
 @media (min-width: 1400px) {
@@ -1254,4 +1255,49 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .app-shell .sos-control-wrap { flex-basis: 104px; width: 104px; }
   .app-shell .sos-button { width: 100px; height: 100px; }
   .app-shell .quick-actions-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+.wave-icon { width: 18px; height: 18px; vertical-align: 1px; color: #e8b665; }
+.sos-button { touch-action: none; user-select: none; }
+.sos-button--holding { transform: scale(.96); box-shadow: 0 0 0 8px #ffffff30, 0 7px 22px #ed494f75, inset 0 1px 0 #ffffff45; }
+.app-shell .demo-tag { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; }
+.app-shell .status-badge { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; }
+.app-shell--high-contrast :focus-visible { outline: 3px solid #000; outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }
+.preference-row { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-top: 1px solid #eff2f5; color: #344156; }
+.preference-row > span { min-width: 0; display: grid; gap: 4px; }
+.preference-row strong { font-size: 11px; }
+.preference-row small { color: #657388; font-size: 10px; line-height: 1.5; }
+.preference-row > input[type="checkbox"] { width: 22px; height: 22px; flex: 0 0 auto; accent-color: #9c292f; }
+.preference-row select { min-width: 130px; min-height: 44px; padding: 6px 9px; border: 1px solid #cfd7e1; border-radius: 7px; color: #26364b; background: #fff; }
+.local-data-settings > .form-hint { line-height: 1.6; }
+.local-data-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+.file-import-button { position: relative; overflow: hidden; cursor: pointer; }
+.file-import-button input { width: 1px; height: 1px; position: absolute; inset: 0; opacity: 0; }
+.medical-id-fields { min-width: 0; display: grid; gap: 10px; margin: 0; padding: 12px; border: 1px solid #edf0f3; border-radius: 8px; }
+.medical-id-fields legend { padding: 0 5px; color: #59687b; font-size: 10px; font-weight: 700; }
+.medical-id-opt-in { min-height: 48px; display: flex; align-items: center; gap: 9px; color: #344156; font-size: 11px; line-height: 1.45; }
+.medical-id-opt-in input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: #9c292f; }
+.medical-id-inputs { display: grid; gap: 10px; }
+.medical-id-inputs label { display: grid; gap: 5px; color: #59687b; font-size: 10px; font-weight: 600; }
+.medical-id-inputs select, .medical-id-inputs textarea { min-height: 44px; padding: 8px 10px; border: 1px solid #e3e8ee; border-radius: 7px; color: #344156; background: #fff; font: inherit; }
+.medical-id-inputs textarea { min-height: 68px; resize: vertical; }
+.region-number-note { margin: 0; color: #4b5c72; font-size: 12px; line-height: 1.6; }
+
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid CanvasText !important; outline-offset: 3px; }
+  .app-shell--high-contrast :focus-visible { box-shadow: none; }
+}
+
+@media (max-width: 620px) {
+  .app-shell :where(.accessibility-toggle, .topbar-help, .topbar-profile, .text-icon-button, .icon-button, .history-view-button, .contact-call-button, .number-action, .topbar-notification, .world-map-controls button) {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .app-shell .app-shell--large-text .sos-hero { gap: 6px; }
+  .app-shell .actions-banner { min-height: 112px; padding: 16px 13px; }
+  .app-shell .actions-banner-number { font-size: clamp(42px, 13vw, 58px); letter-spacing: -3px; }
+  .app-shell .preference-row { align-items: flex-start; }
+  .app-shell .preference-row select { max-width: 145px; }
+  .app-shell .local-data-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .app-shell .local-data-actions > * { width: 100%; }
 }

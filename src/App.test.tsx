@@ -17,8 +17,24 @@ function installGeolocation() {
 }
 
 async function activateSos(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "Activate SOS" }));
+  void user;
+  pressAndHold(screen.getByRole("button", { name: "Activate SOS" }));
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
   expect(screen.getByRole("region", { name: "Active emergency" })).toBeInTheDocument();
+}
+
+function pressAndHold(button: HTMLElement, key?: " " | "Enter") {
+  const alreadyUsingFakeTimers = vi.isFakeTimers();
+  if (!alreadyUsingFakeTimers) vi.useFakeTimers();
+  if (key) fireEvent.keyDown(button, { key });
+  else fireEvent.pointerDown(button, { button: 0 });
+  act(() => vi.advanceTimersByTime(2_000));
+  if (key) fireEvent.keyUp(button, { key });
+  else fireEvent.pointerUp(button, { button: 0 });
+  if (!alreadyUsingFakeTimers) vi.useRealTimers();
 }
 
 async function openContacts(user: ReturnType<typeof userEvent.setup>) {
@@ -72,6 +88,7 @@ function successfulPosition(latitude = 37.7749, longitude = -122.4194, accuracy 
 describe("Emergency SOS UI", () => {
   beforeEach(() => {
     localStorage.clear();
+    window.history.replaceState(null, "", window.location.pathname);
     getCurrentPosition.mockReset();
     watchPosition.mockReset();
     watchPosition.mockReturnValue(1);
@@ -93,11 +110,12 @@ describe("Emergency SOS UI", () => {
     const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
     await user.click(mainNavigation.getByRole("button", { name: "Trusted contacts" }));
     expect(screen.getByRole("heading", { name: "Trusted contacts" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/contacts");
     expect(mainNavigation.getByRole("button", { name: "Trusted contacts" })).toHaveAttribute("aria-current", "page");
 
     await user.click(mainNavigation.getByRole("button", { name: "Alert history" }));
     expect(screen.getByRole("heading", { name: "Alert history" })).toBeInTheDocument();
-    await user.click(mainNavigation.getByRole("button", { name: "Nearby Services" }));
+    await user.click(mainNavigation.getByRole("button", { name: "Nearby services" }));
     expect(screen.getByRole("heading", { name: "Nearby emergency services" })).toBeInTheDocument();
     expect(getCurrentPosition).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Return to SOS" }));
@@ -106,6 +124,19 @@ describe("Emergency SOS UI", () => {
     expect(screen.getByRole("heading", { name: "Emergency actions" })).toBeInTheDocument();
     await user.click(mainNavigation.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/settings");
+  });
+
+  it("opens a deep-linked section and follows browser history route changes", () => {
+    window.history.replaceState(null, "", "#/settings");
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+
+    act(() => {
+      window.history.pushState(null, "", "#/help-someone");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(screen.getByRole("heading", { name: "Help someone" })).toBeInTheDocument();
   });
 
   it("supports mobile profile editing without storing personal data", async () => {
@@ -161,7 +192,7 @@ describe("Emergency SOS UI", () => {
     const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
 
     expectNoMessagingUi();
-    for (const screenName of ["Trusted contacts", "Alert history", "Emergency actions", "Settings", "Help Someone - Bystander Mode"]) {
+    for (const screenName of ["Trusted contacts", "Alert history", "Emergency actions", "Settings", "Help someone"]) {
       await user.click(mainNavigation.getByRole("button", { name: screenName }));
       expectNoMessagingUi();
     }
@@ -196,12 +227,12 @@ describe("Emergency SOS UI", () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
-  it("activates a local SOS record with one tap", async () => {
+  it("activates a local SOS record after a hold", async () => {
     const user = userEvent.setup();
     render(<App />);
 
     expect(screen.getByText("ONLINE")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Activate SOS" }));
+    await activateSos(user);
     expect(screen.getByRole("region", { name: "Active emergency" })).toBeInTheDocument();
     const savedAlerts = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts;
     expect(savedAlerts).toHaveLength(1);
@@ -209,6 +240,61 @@ describe("Emergency SOS UI", () => {
     expect(JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null").items).toHaveLength(1);
     expect(screen.getByRole("region", { name: /Pending local records/ })).toHaveTextContent("PENDING · LOCAL ONLY");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("cancels a short press and accepts keyboard activation only after the hold", () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+      const button = screen.getByRole("button", { name: "Activate SOS" });
+      fireEvent.pointerDown(button, { button: 0 });
+      act(() => vi.advanceTimersByTime(1_999));
+      expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+      fireEvent.pointerUp(button, { button: 0 });
+      act(() => vi.advanceTimersByTime(2_000));
+      expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+
+      pressAndHold(button, "Enter");
+      expect(screen.getByRole("region", { name: "Active emergency" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("persists profile and Medical ID only after explicit opt-in", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const mobileNavigation = within(screen.getByRole("navigation", { name: "Mobile navigation", hidden: true }));
+    await user.click(mobileNavigation.getByRole("button", { name: "Profile", hidden: true }));
+    await user.type(screen.getByLabelText("Your name"), "Riya Sharma");
+    await user.click(screen.getByLabelText(/opt in to save my profile/i));
+    await user.selectOptions(screen.getByLabelText("Blood group"), "B+");
+    await user.type(screen.getByLabelText("Allergies"), "Penicillin");
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+
+    const stored = JSON.parse(localStorage.getItem("emergency-sos.profile.v1") ?? "null");
+    expect(stored).toMatchObject({
+      optIn: true,
+      profile: { name: "Riya Sharma" },
+      medicalId: { bloodGroup: "B+", allergies: "Penicillin" },
+    });
+  });
+
+  it("stores app preferences while keeping emergency numbers region-specific", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const navigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    await user.click(navigation.getByRole("button", { name: "Settings" }));
+    await user.selectOptions(screen.getByLabelText("SOS hold duration"), "3");
+    await user.selectOptions(screen.getByLabelText("Country or region"), "US");
+    await user.click(navigation.getByRole("button", { name: "Emergency actions" }));
+
+    expect(screen.getByText("No unverified numbers")).toBeInTheDocument();
+    expect(screen.queryByText("112")).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("emergency-sos.preferences.v1") ?? "null")).toMatchObject({
+      holdSeconds: 3,
+      region: "US",
+    });
   });
 
   it("keeps an offline SOS record pending locally after reconnect without an endpoint", async () => {
@@ -305,7 +391,7 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     render(<App />);
     const navigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
-    await user.click(navigation.getByRole("button", { name: "Help Someone - Bystander Mode" }));
+    await user.click(navigation.getByRole("button", { name: "Help someone" }));
     await user.selectOptions(screen.getByLabelText("What happened?"), "medical");
     await user.type(screen.getByLabelText(/Incident notes/), "Person needs first aid");
     await user.click(screen.getByRole("button", { name: "Capture incident location" }));
@@ -477,7 +563,7 @@ describe("Emergency SOS UI", () => {
     vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
     try {
       render(<App />);
-      fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
+      pressAndHold(screen.getByRole("button", { name: "Activate SOS" }));
       fireEvent.click(screen.getByRole("button", { name: "Cancel active alert" }));
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
 
@@ -509,13 +595,13 @@ describe("Emergency SOS UI", () => {
     vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
     try {
       render(<App />);
-      fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
+      pressAndHold(screen.getByRole("button", { name: "Activate SOS" }));
       const firstId = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts[0].id;
 
       fireEvent.click(screen.getByRole("button", { name: "Cancel active alert" }));
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
       act(() => vi.advanceTimersByTime(30_000));
-      fireEvent.click(screen.getByRole("button", { name: "Activate SOS" }));
+      pressAndHold(screen.getByRole("button", { name: "Activate SOS" }));
       const stored = JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null");
       expect(stored.alerts[1].id).not.toBe(firstId);
     } finally {
@@ -555,7 +641,7 @@ describe("Emergency SOS UI", () => {
     const user = userEvent.setup();
     render(<App />);
     const mainNavigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
-    await user.click(mainNavigation.getByRole("button", { name: "Nearby Services" }));
+    await user.click(mainNavigation.getByRole("button", { name: "Nearby services" }));
     await user.click(screen.getByRole("button", { name: "Use my location" }));
     await screen.findByRole("button", { name: "Refresh my location" });
     await user.click(screen.getByRole("button", { name: "Return to SOS" }));
@@ -789,7 +875,12 @@ describe("Emergency SOS UI", () => {
     render(<App />);
     await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Emergency actions" }));
 
-    for (const [service, number] of [["Police", "112"], ["Ambulance", "112"], ["Fire", "112"], ["Women Helpline", "181"], ["Child Helpline", "1098"]]) {
+    const primaryCall = screen.getByRole("button", { name: "Call India emergency number 112" });
+    await user.click(primaryCall);
+    expect(screen.getByRole("dialog")).toHaveTextContent("Call Police?");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Not now" }));
+
+    for (const [service, number] of [["Police", "112"], ["Ambulance", "112"], ["Women Helpline", "181"], ["Child Helpline", "1098"]]) {
       const callButton = screen.getByRole("button", { name: `Call ${service} ${number}` });
       expect(screen.queryByRole("link", { name: "Open calling interface" })).not.toBeInTheDocument();
       await user.click(callButton);

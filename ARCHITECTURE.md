@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TD
   Browser[Browser app: React + TypeScript] --> Screens[Dashboard, actions, contacts, history]
-  Screens --> Services[Geolocation, alerts, contacts, offline queue, voice]
+  Screens --> Services[Geolocation, alerts, contacts, offline queue, local data, voice]
   Services --> LocalStorage[Browser local storage]
   Services --> BrowserAPIs[Geolocation and speech APIs]
   Screens --> Map[OpenStreetMap tiles and local map overlay]
@@ -24,13 +24,15 @@ flowchart TD
 
 ## Browser SOS flow
 
-1. The user activates SOS. The client creates a timestamped local incident record and applies duplicate-active-alert and cooldown checks.
+1. The user presses and holds SOS for at least the configured two seconds. The client creates a timestamped local incident record and applies duplicate-active-alert and cooldown checks; keyboard activation is supported and releasing early cancels the hold.
 2. The browser requests GPS using its permission API. A denial, timeout, unsupported browser, or invalid reading is represented as an unavailable/error state rather than invented coordinates.
 3. The app persists alert history and a local pending record. When offline, the snapshot stays queued locally.
 4. If `VITE_SOS_SYNC_ENDPOINT` is configured, an online retry can submit the saved snapshot with a stable idempotency key. A successful response only acknowledges endpoint receipt; it does not mean that anyone was notified or dispatched.
 5. Cancellation and resolution update the local record and its timeline. A simulated responder route can be started, stopped, or restarted in the dashboard; its positions and status are generated in the browser.
 
-Contacts and alert history are kept in `localStorage`; profile details are held only in page memory. Browser storage is not encrypted and may be removed by the browser or device.
+Contacts and alert history are kept in `localStorage`; profile and Medical ID details are kept only in page memory unless the user opts in to save them on this device. JSON backup import validates known data formats before replacing app-owned records; backups may contain sensitive details. The service worker caches only the static application shell and does not store contacts or Medical ID. Browser storage is not encrypted and may be removed by the browser or device.
+
+Each sidebar screen has a stable hash route, such as `#/nearby`, `#/contacts`, `#/help-someone`, and `#/settings`, so refresh, deep links, and browser history restore the selected section. Settings also provide local-data export/import/clear controls, haptics, configurable hold duration (never below two seconds), voice-command preference, and a country/region selector. Verified emergency numbers are listed only for India; other selected regions show no unverified numbers.
 
 ## Boundaries and limitations
 

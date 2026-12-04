@@ -66,7 +66,7 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
   return (
     <div className="screen-stack">
       <header className="page-heading">
-        <div><div className="eyebrow">YOUR SUPPORT SYSTEM</div><h1>Trusted contacts</h1><p>Manage names and numbers for your trusted circle.</p></div>
+        <div><div className="eyebrow">YOUR SUPPORT SYSTEM</div><h1>Trusted contacts</h1><p>India (+91) mobile numbers are supported for trusted contacts.</p></div>
         <button className="primary-button" onClick={() => openEditor()} type="button"><Plus size={17} /> Add contact</button>
       </header>
 

@@ -36,7 +36,6 @@ export function VoiceControls({
   useEffect(() => () => {
     recognitionRef.current?.stop();
   }, []);
-
   function setPending(action: PendingAction) {
     pendingActionRef.current = action;
     setPendingAction(action);
@@ -173,7 +172,7 @@ export function VoiceControls({
         <span className="card-overline">VOICE & ACCESSIBILITY</span>
         <h2>Hands-free help</h2>
         <p>Use the microphone for voice commands or the touch controls.</p>
-        <p className="voice-command-list">Try: “Activate SOS”, “Cancel SOS”, “Help Someone”, or “Where am I”.</p>
+        <p className="voice-command-list">Try: “Activate SOS”, “Cancel SOS”, “Help someone”, or “Where am I”.</p>
       </div>
       <div className="voice-controls-actions">
         {Recognition ? (

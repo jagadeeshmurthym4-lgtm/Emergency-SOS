@@ -142,6 +142,11 @@ export default function App() {
   const combinedStorageWarning = [storageWarning, contactStorageWarning].filter(Boolean).join(" ");
   const cooldownRemaining = Math.max(0, Math.min(SOS_COOLDOWN_MS, SOS_COOLDOWN_MS - (clock - lastActivationAtRef.current)));
   const syncEndpointAvailable = hasConfiguredSyncEndpoint(SOS_SYNC_ENDPOINT);
+  const breadcrumbLabel = activeScreen === "Bystander Mode"
+    ? "Help someone"
+    : activeScreen === "Nearby Services"
+      ? "Nearby services"
+      : activeScreen;
 
   function showNotice(title: string, message: string) {
     setNotice({ title, message });
@@ -561,11 +566,12 @@ export default function App() {
       <Sidebar active={activeScreen} onNavigate={navigateToScreen} profileName={profile.name} />
       <div className="app-main">
         <header className="topbar">
-          <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{activeScreen}</strong></div>
+          <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{breadcrumbLabel}</strong></div>
           <div className="topbar-actions">
             <div aria-label="Text size controls" className="text-zoom-controls" role="group">
               <button aria-label="Decrease text size" className="accessibility-toggle" disabled={textZoom <= MIN_TEXT_ZOOM} onClick={() => changeTextZoom(-1)} type="button">A−</button>
               <button aria-label="Increase text size" className="accessibility-toggle" disabled={textZoom >= MAX_TEXT_ZOOM} onClick={() => changeTextZoom(1)} type="button">A+</button>
+              <span aria-label="Current text size" className="text-zoom-value">{Math.round(textZoom * 100)}%</span>
             </div>
             <button aria-label="Toggle high contrast" aria-pressed={highContrast} className="accessibility-toggle" onClick={() => setHighContrast((current) => !current)} type="button"><span aria-hidden="true">◐</span><span className="accessibility-toggle-label">Contrast</span></button>
             <button aria-label="About Emergency SOS" className="topbar-help" onClick={() => showNotice("About Emergency SOS", "SOS records are saved locally. A configured same-origin endpoint may receive saved records; this app does not dispatch emergency services. GPS is requested only after an action. OpenStreetMap tile requests reveal the approximate viewed area; Nearby Services sends GPS coordinates to Overpass for searches and to OSRM only when requesting a route.")} type="button"><CircleHelp size={17} /><span>About</span></button>

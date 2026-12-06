@@ -65,7 +65,9 @@ export function Dashboard({
 }: DashboardProps) {
   const [responderSimulation, setResponderSimulation] = useState<ResponderSimulation | null>(null);
   const [holdingSos, setHoldingSos] = useState(false);
+  const [holdFeedback, setHoldFeedback] = useState<string | null>(null);
   const holdTimerRef = useRef<number | null>(null);
+  const holdFeedbackTimerRef = useRef<number | null>(null);
   const now = new Date();
   const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
   const todayLabel = new Intl.DateTimeFormat("en-IN", {
@@ -102,6 +104,11 @@ export function Dashboard({
     return () => window.clearInterval(timer);
   }, [responderSimulation]);
 
+  useEffect(() => () => {
+    if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+    if (holdFeedbackTimerRef.current !== null) window.clearTimeout(holdFeedbackTimerRef.current);
+  }, []);
+
   function startResponderDemo() {
     if (!activeAlert || !liveLocation) return;
     setResponderSimulation(createResponderSimulation(liveLocation));
@@ -111,14 +118,25 @@ export function Dashboard({
     setResponderSimulation(null);
   }
 
-  function cancelSosHold() {
+  function cancelSosHold(showFeedback = false) {
+    const holdWasInProgress = holdTimerRef.current !== null;
     if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
     holdTimerRef.current = null;
     setHoldingSos(false);
+    if (!showFeedback || !holdWasInProgress) return;
+    setHoldFeedback(`Hold for ${holdSeconds} seconds to trigger SOS`);
+    if (holdFeedbackTimerRef.current !== null) window.clearTimeout(holdFeedbackTimerRef.current);
+    holdFeedbackTimerRef.current = window.setTimeout(() => {
+      holdFeedbackTimerRef.current = null;
+      setHoldFeedback(null);
+    }, 3_000);
   }
 
   function beginSosHold() {
     if (activeAlert || cooldownRemaining > 0 || holdTimerRef.current !== null) return;
+    if (holdFeedbackTimerRef.current !== null) window.clearTimeout(holdFeedbackTimerRef.current);
+    holdFeedbackTimerRef.current = null;
+    setHoldFeedback(null);
     setHoldingSos(true);
     holdTimerRef.current = window.setTimeout(() => {
       holdTimerRef.current = null;
@@ -173,14 +191,14 @@ export function Dashboard({
               }
             }}
             onKeyUp={(event) => {
-              if (event.key === " " || event.key === "Enter") cancelSosHold();
+              if (event.key === " " || event.key === "Enter") cancelSosHold(true);
             }}
-            onPointerCancel={cancelSosHold}
+            onPointerCancel={() => cancelSosHold()}
             onPointerDown={(event) => {
               if (event.button === 0) beginSosHold();
             }}
-            onPointerLeave={cancelSosHold}
-            onPointerUp={cancelSosHold}
+            onPointerLeave={() => cancelSosHold()}
+            onPointerUp={() => cancelSosHold(true)}
             type="button"
           >
             <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : cooldownRemaining > 0 ? `${Math.ceil(cooldownRemaining / 1_000)} SEC` : holdingSos ? "KEEP HOLDING" : `HOLD ${holdSeconds} SEC`}</small></span>
@@ -189,6 +207,8 @@ export function Dashboard({
           <span className="sos-ring sos-ring--two" />
         </div>
       </section>
+
+      {holdFeedback && <p aria-atomic="true" className="sos-hold-feedback" role="status">{holdFeedback}</p>}
 
       {notice && <div className="activation-notice" role="status"><span>{notice}</span><button aria-label="Dismiss SOS status" onClick={onDismissNotice} type="button">Dismiss</button></div>}
 
@@ -268,7 +288,7 @@ export function Dashboard({
             <span className="card-overline">TRUSTED CIRCLE</span>
             <button aria-label="View trusted contacts" className="text-icon-button" onClick={() => onNavigate("Trusted contacts")} type="button"><ArrowUpRight size={17} /></button>
           </div>
-          <div className="stat-value">{contacts.length}<span> people</span></div>
+          <div className="stat-value">{contacts.length} {contacts.length === 1 ? "person" : "people"}</div>
           <p className="card-subtext">{selectedContacts.length} selected</p>
           <div className="avatar-stack">
             {selectedContacts.slice(0, 3).map((contact) => <Avatar key={contact.id} name={contact.name} small />)}

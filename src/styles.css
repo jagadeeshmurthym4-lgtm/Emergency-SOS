@@ -108,12 +108,13 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .sos-button:disabled:hover { transform: none; }
 .sos-button-inner { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .sos-button-inner strong { font: 800 21px "Manrope", sans-serif; letter-spacing: 1.2px; }
-.sos-button-inner small { font-size: 7px; font-weight: 700; letter-spacing: 1px; opacity: .8; }
+.sos-button-inner small { padding: 0 3px; font-size: 7px; font-weight: 700; letter-spacing: 1px; line-height: 1.15; opacity: .8; white-space: nowrap; }
 .sos-ring { position: absolute; border: 1px solid #ffffff18; border-radius: 50%; }
 .sos-ring--one { width: 143px; height: 143px; }
 .sos-ring--two { width: 158px; height: 158px; border-color: #ffffff0d; }
 .sos-caption { position: absolute; bottom: -7px; display: flex; align-items: center; gap: 5px; color: #acb9c9; font-size: 8px; }
 .sos-caption-dot { width: 5px; height: 5px; border-radius: 50%; background: #ee7b7e; }
+.sos-hold-feedback { margin: -5px 0 0; padding: 9px 12px; border: 1px solid #efcfcd; border-radius: 8px; color: #87373a; background: #fff3f2; font-size: 11px; line-height: 1.45; }
 .overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
 .surface-card { border: 1px solid #e9edf2; border-radius: 12px; background: var(--surface); box-shadow: 0 2px 6px #20334b05; }
 .overview-grid .surface-card { min-height: 166px; padding: 16px 17px 14px; }
@@ -729,7 +730,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .active-alert-notes, .alert-detail-notes { grid-column: 1 / -1; }
 .app-shell--high-contrast { --ink: #000; --muted: #263448; --line: #778191; }
 .app-shell--high-contrast .surface-card, .app-shell--high-contrast .world-map-card, .app-shell--high-contrast .bystander-card, .app-shell--high-contrast .pending-records { border-color: #6c7786; }
-.app-shell--high-contrast :is(.page-heading h1, .page-heading p, .sos-copy p, .card-subtext, .voice-controls-copy p, .responder-tracking p, .incident-location-heading span, .incident-location-result, .bystander-local-note, .app-footer, .topbar-context, .active-alert-meta span, .active-alert-meta code, .active-alert-meta time, .setting-copy span) { color: #172338; }
+.app-shell--high-contrast :is(.page-heading h1, .page-heading p, .card-subtext, .voice-controls-copy p, .responder-tracking p, .incident-location-heading span, .incident-location-result, .bystander-local-note, .app-footer, .topbar-context, .active-alert-meta span, .active-alert-meta code, .active-alert-meta time, .setting-copy span) { color: #172338; }
+.app-shell--high-contrast .sos-copy p { color: #e2e8f0; }
 .app-shell--high-contrast button, .app-shell--high-contrast input, .app-shell--high-contrast select, .app-shell--high-contrast textarea { border-color: #596678; }
 
 @media (max-width: 620px) {
@@ -912,7 +914,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   font-size: calc(22px * var(--text-zoom, 1)) !important;
 }
 .app-shell .sos-button-inner strong { font-size: calc(22px * var(--text-zoom, 1)) !important; }
-.app-shell .sos-button-inner small { font-size: calc(16px * var(--text-zoom, 1)) !important; }
+.app-shell .sos-button-inner small { font-size: calc(min(16px * var(--text-zoom, 1), 17px)) !important; letter-spacing: .04em; }
 .app-shell .actions-banner-number { font-size: calc(48px * var(--text-zoom, 1)) !important; }
 .app-shell .number-card-copy strong { font-size: calc(21px * var(--text-zoom, 1)) !important; }
 .app-shell .stat-value { font-size: calc(24px * var(--text-zoom, 1)) !important; }
@@ -962,6 +964,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 }
 .app-shell .topbar-actions { min-width: 0; flex-wrap: wrap; gap: 8px; }
 .app-shell .text-zoom-controls { display: inline-flex; gap: 4px; }
+.app-shell .text-zoom-value { align-self: center; color: #536579; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.app-shell .topbar-help + .topbar-profile { margin-left: 8px; }
 .app-shell .accessibility-toggle { min-width: 44px; min-height: 44px; padding: 0 9px; }
 .app-shell :where(.text-icon-button, .icon-button, .history-view-button, .contact-call-button, .number-action, .topbar-notification, .world-map-controls button) {
   width: 44px;

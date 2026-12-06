@@ -60,6 +60,11 @@ describe("Nearby Services screen", () => {
 
     expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
     act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
+
+    act(() => {
       Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
       window.dispatchEvent(new Event("offline"));
     });

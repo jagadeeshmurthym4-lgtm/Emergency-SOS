@@ -143,7 +143,7 @@ export function NearbyServices({
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [loadingRoute, setLoadingRoute] = useState(false);
-  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  const [online, setOnline] = useState(() => typeof navigator !== "undefined" && navigator.onLine);
   const serviceAbortRef = useRef<AbortController | null>(null);
   const routeAbortRef = useRef<AbortController | null>(null);
   const categoryLabel = categories.find((item) => item.id === category)?.label ?? "Nearby services";

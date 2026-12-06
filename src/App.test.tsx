@@ -261,6 +261,20 @@ describe("Emergency SOS UI", () => {
     expect(screen.getByRole("region", { name: /Pending local records/ })).toHaveTextContent("Local only; no sync endpoint configured.");
   });
 
+  it("uses browser connectivity rather than an offline event or pending local records", async () => {
+    render(<App />);
+    await activateSos(userEvent.setup());
+
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+
+    expect(navigator.onLine).toBe(true);
+    expect(screen.getByText("ONLINE")).toBeInTheDocument();
+    expect(screen.queryByText("OFFLINE")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Pending local records/ })).toHaveTextContent("PENDING · LOCAL ONLY");
+  });
+
   it("shows the short-hold helper and uses the configured hold duration", async () => {
     vi.useFakeTimers();
     try {
@@ -591,6 +605,20 @@ describe("Emergency SOS UI", () => {
       expect(screen.getByText("110%")).toBeInTheDocument();
       await user.click(increaseButton);
       expect(appShell).toHaveStyle({ "--text-zoom": "1.2" });
+      const topbar = container.querySelector(".topbar")!;
+      const topbarActions = container.querySelector(".topbar-actions")!;
+      const headerControls = [
+        screen.getByRole("button", { name: "About Emergency SOS" }),
+        container.querySelector(".topbar-profile")!,
+        screen.getByRole("button", { name: "Increase text size" }),
+        screen.getByRole("button", { name: "Toggle high contrast" }),
+      ];
+      expect(getComputedStyle(topbar).flexWrap).toBe("wrap");
+      expect(getComputedStyle(topbarActions).flexWrap).toBe("wrap");
+      expect(getComputedStyle(topbarActions).gap).toBe("8px");
+      for (const control of headerControls) {
+        expect(getComputedStyle(control).flexShrink).toBe("0");
+      }
       await user.click(decreaseButton);
       expect(appShell).toHaveStyle({ "--text-zoom": "1.1" });
       await user.click(decreaseButton);
@@ -604,7 +632,7 @@ describe("Emergency SOS UI", () => {
       expect(screen.getByRole("button", { name: "Toggle high contrast" })).toHaveAttribute("aria-pressed", "true");
       expect(getComputedStyle(screen.getByText(/Hold the SOS button for/)).color).toBe("rgb(226, 232, 240)");
       expect(getComputedStyle(screen.getByText("HOLD 2 SEC")).whiteSpace).toBe("nowrap");
-      expect(getComputedStyle(container.querySelector(".topbar-help + .topbar-profile")!).marginLeft).toBe("8px");
+      expect(getComputedStyle(container.querySelector(".topbar-help + .topbar-profile")!).marginLeft).toBe("0px");
     } finally {
       stylesheet.remove();
     }

@@ -81,7 +81,7 @@ export default function App() {
   const [alerts, setAlerts] = useState<AlertRecord[]>(initialAlerts.alerts);
   const [contacts, setContacts] = useState<Contact[]>(initialContacts.contacts);
   const [offlineQueueItems, setOfflineQueueItems] = useState<OfflineQueueItem[]>(initialOfflineQueue.items);
-  const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator !== "undefined" && navigator.onLine);
   const [isRetryingQueue, setIsRetryingQueue] = useState(false);
   const [textZoom, setTextZoom] = useState(MIN_TEXT_ZOOM);
   const [highContrast, setHighContrast] = useState(false);
@@ -492,7 +492,9 @@ export default function App() {
 
   useEffect(() => {
     const handleOffline = () => {
-      setIsOnline(false);
+      const online = typeof navigator !== "undefined" && navigator.onLine;
+      setIsOnline(online);
+      if (online) return;
       const active = alertsRef.current.find((alert) => alert.status === "ACTIVE");
       if (active) {
         const snapshot = liveLocationRef.current ?? active.location;
@@ -505,14 +507,16 @@ export default function App() {
       }
     };
     const handleOnline = () => {
-      setIsOnline(true);
-      reconcileOfflineQueueRef.current();
+      const online = typeof navigator !== "undefined" && navigator.onLine;
+      setIsOnline(online);
+      if (online) reconcileOfflineQueueRef.current();
     };
 
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
-    if (navigator.onLine && hasInitialQueue) reconcileOfflineQueueRef.current();
-    if (!navigator.onLine) handleOffline();
+    const online = typeof navigator !== "undefined" && navigator.onLine;
+    if (online && hasInitialQueue) reconcileOfflineQueueRef.current();
+    if (!online) handleOffline();
     return () => {
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);

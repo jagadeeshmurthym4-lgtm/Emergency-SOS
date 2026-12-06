@@ -147,7 +147,7 @@ describe("Emergency SOS UI", () => {
     const mobileNavigation = within(screen.getByRole("navigation", { name: "Mobile navigation", hidden: true }));
     await user.click(mobileNavigation.getByRole("button", { name: "Profile", hidden: true }));
     await user.type(screen.getByLabelText("Your name"), "Sam Taylor");
-    await user.type(screen.getByLabelText("Phone number 1"), "+1 415 555 0100");
+    await user.type(screen.getByLabelText("Phone number 1"), "+91 98765 43210");
     await user.click(screen.getByRole("button", { name: "Save profile" }));
     expect(screen.getByText("Profile saved for this session.")).toBeInTheDocument();
     expect(localStorage.getItem("emergency-sos.profile.v1")).toBeNull();
@@ -174,6 +174,34 @@ describe("Emergency SOS UI", () => {
     await user.click(screen.getByRole("button", { name: "Decrease text size" }));
     expect(app).toHaveStyle({ "--text-zoom": "1" });
     expect(screen.getByText("100%")).toBeInTheDocument();
+  });
+
+  it("switches between English, Hindi, and Kannada and persists the selection", async () => {
+    const user = userEvent.setup();
+    const view = render(<App />);
+    const language = screen.getByRole("combobox", { name: "Language" });
+
+    await user.selectOptions(language, "hi");
+    expect(screen.getByRole("heading", { name: "मदद पास ही है।" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Main navigation" })).toHaveTextContent("अवलोकन");
+    expect(screen.getByRole("link", { name: "112 · राष्ट्रीय आपातकाल" })).toHaveAttribute("href", "tel:112");
+    expect(localStorage.getItem("emergency-sos.language.v1")).toBe("hi");
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "भाषा" }), "kn");
+    expect(screen.getByRole("heading", { name: "ಸಹಾಯ ಹತ್ತಿರದಲ್ಲಿದೆ." })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "ಭಾಷೆ" })).toHaveValue("kn");
+    expect(localStorage.getItem("emergency-sos.language.v1")).toBe("kn");
+
+    view.unmount();
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "ಸಹಾಯ ಹತ್ತಿರದಲ್ಲಿದೆ." })).toBeInTheDocument();
+  });
+
+  it("shows user-activated one-tap helpline links on the overview", () => {
+    render(<App />);
+    expect(screen.getByRole("link", { name: "112 · National Emergency" })).toHaveAttribute("href", "tel:112");
+    expect(screen.getByRole("link", { name: "181 · Women Helpline" })).toHaveAttribute("href", "tel:181");
+    expect(screen.getByRole("link", { name: "1098 · Childline" })).toHaveAttribute("href", "tel:1098");
   });
 
   it("shows a real map without requesting GPS on application startup", () => {
@@ -306,6 +334,46 @@ describe("Emergency SOS UI", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("shows hold progress and announces SOS hold, cancellation, and creation", () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+      const button = screen.getByRole("button", { name: "Activate SOS" });
+      const announcement = document.querySelector('[aria-live="polite"].sr-only');
+      expect(announcement).not.toBeNull();
+      fireEvent.pointerDown(button, { button: 0 });
+      expect(document.querySelector(".sos-progress-ring")).toHaveClass("sos-progress-ring--active");
+      expect(announcement).toHaveTextContent("Holding SOS...");
+      fireEvent.pointerUp(button, { button: 0 });
+      expect(document.querySelector(".sos-progress-ring")).not.toHaveClass("sos-progress-ring--active");
+      expect(announcement).toHaveTextContent("SOS cancelled");
+
+      fireEvent.keyDown(button, { key: " " });
+      act(() => vi.advanceTimersByTime(2_000));
+      expect(announcement).toHaveTextContent("SOS record created");
+      fireEvent.keyUp(button, { key: " " });
+      expect(screen.getByRole("region", { name: "Active emergency" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel active alert" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm cancellation" }));
+      expect(announcement).toHaveTextContent("SOS cancelled");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects invalid Indian profile phone numbers without saving", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Profile" }));
+    await user.type(screen.getByLabelText("Phone number 1"), "+1 415 555 0100");
+    await user.click(screen.getByLabelText(/opt in to save my profile/i));
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid 10-digit Indian mobile number (+91).");
+    expect(screen.getByLabelText("Phone number 1")).toHaveAttribute("aria-invalid", "true");
+    expect(localStorage.getItem("emergency-sos.profile.v1")).toBeNull();
   });
 
   it("persists profile and Medical ID only after explicit opt-in", async () => {
@@ -452,12 +520,56 @@ describe("Emergency SOS UI", () => {
       incidentNotes: "Person needs first aid",
       location: { latitude: 37.7749, longitude: -122.4194 },
     });
+
     expect(screen.getByRole("region", { name: "Active emergency" })).toHaveTextContent("BYSTANDER REPORT");
     expect(screen.getByRole("region", { name: "Active emergency" })).toHaveTextContent("Local record · no emergency dispatch.");
     await user.click(navigation.getByRole("button", { name: "Alert history" }));
     expect(screen.getByText("Bystander incident")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: `View details for alert ${stored.alerts[0].id}` }));
     expect(within(screen.getByRole("dialog")).getByText("Person needs first aid")).toBeInTheDocument();
+  });
+
+  it("requires both incident notes and a location before saving a bystander report", async () => {
+    getCurrentPosition.mockImplementation((success) => success(successfulPosition()));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Help someone" }));
+    await user.type(screen.getByLabelText(/Incident notes/), "Needs assistance");
+    await user.click(screen.getByRole("button", { name: "Save incident" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter incident notes and capture or select a location before saving.");
+    expect(localStorage.getItem("emergency-sos.alerts.v1")).toBeNull();
+
+    await user.clear(screen.getByLabelText(/Incident notes/));
+    await user.click(screen.getByRole("button", { name: "Capture incident location" }));
+    await screen.findByText(/37\.77490, -122\.41940/);
+    await user.click(screen.getByRole("button", { name: "Save incident" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter incident notes and capture or select a location before saving.");
+    expect(localStorage.getItem("emergency-sos.alerts.v1")).toBeNull();
+  });
+
+  it("keeps the active alert and cancel dialog opaque and high contrast", async () => {
+    const stylesheet = document.createElement("style");
+    stylesheet.textContent = styles;
+    document.head.append(stylesheet);
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    try {
+      await activateSos(user);
+      const activeAlert = screen.getByRole("region", { name: "Active emergency" });
+      expect(getComputedStyle(activeAlert).backgroundColor).toBe("rgb(255, 255, 255)");
+      await user.click(screen.getByRole("button", { name: "Cancel active alert" }));
+      const dialog = screen.getByRole("dialog");
+      expect(getComputedStyle(dialog).backgroundColor).toBe("rgb(255, 255, 255)");
+
+      fireEvent.click(screen.getByRole("button", { name: "Toggle high contrast" }));
+      expect(container.querySelector(".app-shell")).toHaveClass("app-shell--high-contrast");
+      expect(getComputedStyle(activeAlert).backgroundColor).toBe("rgb(255, 255, 255)");
+      expect(getComputedStyle(dialog).color).toBe("rgb(0, 0, 0)");
+      expect(getComputedStyle(within(dialog).getByRole("button", { name: "Confirm cancellation" })).backgroundColor).toBe("rgb(143, 21, 27)");
+    } finally {
+      stylesheet.remove();
+    }
   });
 
   it("increases and decreases the text zoom above its readable default", async () => {
@@ -872,7 +984,7 @@ describe("Emergency SOS UI", () => {
     await user.type(phoneInput, "1234567890");
     const dialog = within(screen.getByRole("dialog"));
     await user.click(dialog.getByRole("button", { name: "Add contact" }));
-    expect(dialog.getByRole("alert")).toHaveTextContent(/valid Indian mobile number/i);
+    expect(dialog.getByRole("alert")).toHaveTextContent(/valid 10-digit Indian mobile number/i);
 
     await user.clear(phoneInput);
     await user.type(phoneInput, "9876543210");

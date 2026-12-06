@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2, UserRound } from "lucide-react";
 import type { MedicalId } from "../services/localData";
+import { normalizeIndianPhone } from "../services/contacts";
 
 export type UserProfile = {
   name: string;
@@ -20,24 +21,33 @@ export function Profile({ profile, medicalId: savedMedicalId, optedIn: savedOptI
   const [medicalId, setMedicalId] = useState(savedMedicalId);
   const [optedIn, setOptedIn] = useState(savedOptIn);
   const [error, setError] = useState<string | null>(null);
+  const [phoneErrors, setPhoneErrors] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState(false);
 
   function updatePhone(index: number, value: string) {
     setPhoneNumbers((current) => current.map((phone, phoneIndex) => phoneIndex === index ? value : phone));
+    setPhoneErrors((current) => {
+      const next = { ...current };
+      delete next[index];
+      return next;
+    });
     setSaved(false);
   }
 
   function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const numbers = phoneNumbers.map((phone) => phone.trim()).filter(Boolean);
-    if (numbers.some((phone) => {
-      const digits = phone.replace(/\D/g, "");
-      return !/^\+?[\d\s().-]+$/.test(phone) || digits.length < 7 || digits.length > 15;
-    })) {
-      setError("Enter phone numbers with 7–15 digits, including an optional country code.");
+    const normalizedNumbers = phoneNumbers.map((phone) => phone.trim() ? normalizeIndianPhone(phone) : "");
+    const invalidPhones = Object.fromEntries(normalizedNumbers
+      .map((phone, index) => [index, phone === null ? "Enter a valid 10-digit Indian mobile number (+91)." : null])
+      .filter((entry): entry is [number, string] => entry[1] !== null));
+    if (Object.keys(invalidPhones).length > 0) {
+      setPhoneErrors(invalidPhones);
+      setError(null);
       return;
     }
+    setPhoneErrors({});
 
+    const numbers = normalizedNumbers.filter((phone): phone is string => Boolean(phone));
     const saveError = onSave({ name: name.trim(), phoneNumbers: numbers }, medicalId, optedIn);
     if (saveError) {
       setError(saveError);
@@ -64,13 +74,16 @@ export function Profile({ profile, medicalId: savedMedicalId, optedIn: savedOptI
               <div className="profile-phone-input" key={index}>
                 <input
                   aria-label={`Phone number ${index + 1}`}
+                  aria-describedby={phoneErrors[index] ? `profile-phone-error-${index}` : undefined}
+                  aria-invalid={Boolean(phoneErrors[index])}
                   autoComplete="tel"
                   onChange={(event) => updatePhone(index, event.target.value)}
                   placeholder="+91 98765 43210"
                   type="tel"
                   value={phone}
                 />
-                {phoneNumbers.length > 1 && <button aria-label={`Remove phone number ${index + 1}`} className="icon-button icon-button--danger" onClick={() => setPhoneNumbers((current) => current.filter((_value, phoneIndex) => phoneIndex !== index))} type="button"><Trash2 size={16} /></button>}
+                {phoneNumbers.length > 1 && <button aria-label={`Remove phone number ${index + 1}`} className="icon-button icon-button--danger" onClick={() => { setPhoneNumbers((current) => current.filter((_value, phoneIndex) => phoneIndex !== index)); setPhoneErrors({}); }} type="button"><Trash2 size={16} /></button>}
+                {phoneErrors[index] && <span className="contact-form-error" id={`profile-phone-error-${index}`} role="alert">{phoneErrors[index]}</span>}
               </div>
             ))}
             <button className="subtle-link profile-add-phone" onClick={() => setPhoneNumbers((current) => [...current, ""])} type="button"><Plus size={15} /> Add another number</button>

@@ -38,6 +38,7 @@ export function Bystander({
       setIncidentLocation(liveLocation);
       setLocationState("captured");
       setLocationError(null);
+      setFormError(null);
     }
   }, [liveLocation, locationState]);
 
@@ -49,6 +50,7 @@ export function Bystander({
     if (result.kind === "success") {
       setIncidentLocation(result.location);
       setLocationState("captured");
+      setFormError(null);
       return;
     }
     setIncidentLocation(null);
@@ -64,6 +66,10 @@ export function Bystander({
     }
     if (!canCreate) {
       setFormError("Please wait for the cooldown to finish before starting another record.");
+      return;
+    }
+    if (!notes.trim() || !incidentLocation) {
+      setFormError("Enter incident notes and capture or select a location before saving.");
       return;
     }
     const created = onCreateIncident({
@@ -99,8 +105,8 @@ export function Bystander({
             </select>
           </label>
           <label>
-            Incident notes <span className="optional-label">Optional · avoid sensitive details</span>
-            <textarea maxLength={500} onChange={(event) => setNotes(event.target.value)} placeholder="Briefly describe what help may be needed" value={notes} />
+            Incident notes <span className="optional-label">Required · avoid sensitive details</span>
+            <textarea maxLength={500} onChange={(event) => { setNotes(event.target.value); setFormError(null); }} placeholder="Briefly describe what help may be needed" value={notes} />
           </label>
 
           <div className="incident-location">
@@ -113,7 +119,7 @@ export function Bystander({
               </p>
             ) : (
               <p aria-live="polite" className={`incident-location-result ${locationError ? "incident-location-result--error" : ""}`}>
-                {locationError ?? "No coordinates captured yet. You can still save the report without a location."}
+                {locationError ?? "No coordinates captured yet. Capture or select a location before saving."}
               </p>
             )}
             <button className="secondary-button incident-location-button" disabled={capturingLocation} onClick={captureIncidentLocation} type="button">

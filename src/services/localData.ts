@@ -1,6 +1,7 @@
 import { loadAlerts, ALERT_STORAGE_KEY } from "./alerts";
 import { loadContacts, CONTACT_STORAGE_KEY } from "./contacts";
 import { OFFLINE_QUEUE_STORAGE_KEY, loadOfflineQueue } from "./offlineQueue";
+import { isLanguage, LANGUAGE_STORAGE_KEY } from "./language";
 
 export const PROFILE_STORAGE_KEY = "emergency-sos.profile.v1";
 export const PREFERENCES_STORAGE_KEY = "emergency-sos.preferences.v1";
@@ -11,6 +12,7 @@ const BACKUP_STORAGE_KEYS = new Set([
   OFFLINE_QUEUE_STORAGE_KEY,
   PROFILE_STORAGE_KEY,
   PREFERENCES_STORAGE_KEY,
+  LANGUAGE_STORAGE_KEY,
 ]);
 
 export type MedicalId = {
@@ -179,6 +181,9 @@ export function importLocalBackup(json: string, storage?: Storage): string | nul
       return "Backup format is not supported or contains invalid records.";
     }
     records[key] = value;
+  }
+  if (records[LANGUAGE_STORAGE_KEY] !== undefined && !isLanguage(records[LANGUAGE_STORAGE_KEY])) {
+    return "Backup contains an invalid language preference.";
   }
   const staged = new Map<string, string>();
   const stagedStorage: Storage = {

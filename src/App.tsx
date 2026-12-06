@@ -18,6 +18,8 @@ import {
   enqueueOfflineRecord,
   hasConfiguredSyncEndpoint,
   loadOfflineQueue,
+  removeInactiveOfflineRecords,
+  removeOfflineRecord,
   reconcileOfflineQueueLocally,
   recoverQueuedAlerts,
   syncPendingOfflineRecords,
@@ -204,15 +206,19 @@ export default function App() {
     let alertsToSave = nextAlerts;
     let queueWarning: string | null = null;
     if (changedAlert) {
-      const queuedAlert = !offline || changedAlert.events.some((event) => event.type === "offline_queued")
-        ? changedAlert
-        : {
-          ...changedAlert,
-          events: [...changedAlert.events, createEvent("offline_queued", "Saved locally while offline. No network attempt was made.")],
-        };
-      queueWarning = enqueueOfflineRecord(queuedAlert);
-      if (!queueWarning) {
-        alertsToSave = nextAlerts.map((alert) => alert.id === queuedAlert.id ? queuedAlert : alert);
+      if (changedAlert.status === "ACTIVE") {
+        const queuedAlert = !offline || changedAlert.events.some((event) => event.type === "offline_queued")
+          ? changedAlert
+          : {
+            ...changedAlert,
+            events: [...changedAlert.events, createEvent("offline_queued", "Saved locally while offline. No network attempt was made.")],
+          };
+        queueWarning = enqueueOfflineRecord(queuedAlert);
+        if (!queueWarning) {
+          alertsToSave = nextAlerts.map((alert) => alert.id === queuedAlert.id ? queuedAlert : alert);
+        }
+      } else {
+        queueWarning = removeOfflineRecord(changedAlert.id);
       }
     }
     const historyWarning = saveAlerts(alertsToSave);
@@ -222,7 +228,7 @@ export default function App() {
     setAlerts(alertsToSave);
     setOfflineQueueItems(queueState.items);
     setStorageWarning(warning);
-    if (!offline && !historyWarning && !queueWarning && !queueState.warning && changedAlert) {
+    if (!offline && !historyWarning && !queueWarning && !queueState.warning && changedAlert?.status === "ACTIVE") {
       queueMicrotask(() => { void retryPendingQueue(); });
     }
     return { historyWarning, queueWarning, warning };
@@ -409,14 +415,18 @@ export default function App() {
 
   function reconcileOfflineQueue() {
     const result = reconcileOfflineQueueLocally(alertsRef.current);
-    const queueState = loadOfflineQueue();
-    setOfflineQueueItems(queueState.items);
-    if (result.reconciledCount > 0) {
-      alertsRef.current = result.alerts;
-      setAlerts(result.alerts);
-    }
     if (result.warning) {
       setStorageWarning(result.warning);
+      return;
+    }
+    const cleanup = removeInactiveOfflineRecords(result.alerts);
+    const queueState = loadOfflineQueue();
+    alertsRef.current = cleanup.alerts;
+    setAlerts(cleanup.alerts);
+    setOfflineQueueItems(queueState.items);
+    const warning = [cleanup.warning, queueState.warning].filter(Boolean).join(" ") || null;
+    if (warning) {
+      setStorageWarning(warning);
       return;
     }
 
@@ -476,9 +486,10 @@ export default function App() {
     const loadedAlerts = loadAlerts();
     const loadedContacts = loadContacts();
     const loadedProfile = loadStoredProfile();
+    const cleanup = removeInactiveOfflineRecords(loadedAlerts.alerts);
     const loadedQueue = loadOfflineQueue();
-    alertsRef.current = loadedAlerts.alerts;
-    setAlerts(loadedAlerts.alerts);
+    alertsRef.current = cleanup.alerts;
+    setAlerts(cleanup.alerts);
     setContacts(loadedContacts.contacts);
     setOfflineQueueItems(loadedQueue.items);
     setProfile({ name: loadedProfile.name, phoneNumbers: loadedProfile.phoneNumbers });
@@ -486,11 +497,17 @@ export default function App() {
     setProfileOptIn(hasStoredProfileOptIn());
     setPreferences(loadPreferences());
     setLanguage(loadLanguage());
-    setStorageWarning(loadedAlerts.warning ?? loadedQueue.warning);
+    setStorageWarning([loadedAlerts.warning, cleanup.warning, loadedQueue.warning].filter(Boolean).join(" ") || null);
     setContactStorageWarning(loadedContacts.warning);
   }
 
   useEffect(() => {
+    const cleanup = removeInactiveOfflineRecords(alertsRef.current);
+    alertsRef.current = cleanup.alerts;
+    setAlerts(cleanup.alerts);
+    setOfflineQueueItems(cleanup.items);
+    if (cleanup.warning) setStorageWarning((current) => [current, cleanup.warning].filter(Boolean).join(" ") || null);
+
     const handleOffline = () => {
       const online = typeof navigator !== "undefined" && navigator.onLine;
       setIsOnline(online);
@@ -515,7 +532,7 @@ export default function App() {
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
     const online = typeof navigator !== "undefined" && navigator.onLine;
-    if (online && hasInitialQueue) reconcileOfflineQueueRef.current();
+    if (online && hasInitialQueue && !cleanup.warning) reconcileOfflineQueueRef.current();
     if (!online) handleOffline();
     return () => {
       window.removeEventListener("offline", handleOffline);
@@ -622,7 +639,14 @@ export default function App() {
               <strong>ONLINE</strong>
             </div>
           )}
-          {offlineQueueItems.length > 0 && (
+          {combinedStorageWarning && (
+            <div className="submission-banner submission-banner--warning" role="alert">
+              <strong>LOCAL STORAGE NOTICE</strong>
+              <span>{combinedStorageWarning}</span>
+            </div>
+          )}
+          {renderScreen()}
+          {activeScreen === "Overview" && offlineQueueItems.length > 0 && (
             <section className="pending-records" aria-labelledby="pending-records-heading">
               <div className="pending-records-heading">
                 <div>
@@ -658,13 +682,6 @@ export default function App() {
               </ul>
             </section>
           )}
-          {combinedStorageWarning && (
-            <div className="submission-banner submission-banner--warning" role="alert">
-              <strong>LOCAL STORAGE NOTICE</strong>
-              <span>{combinedStorageWarning}</span>
-            </div>
-          )}
-          {renderScreen()}
           <footer className="app-footer"><span>Emergency SOS <i>·</i> Local records</span><span>Browser GPS · session-only profile <b>♥</b></span></footer>
         </main>
       </div>

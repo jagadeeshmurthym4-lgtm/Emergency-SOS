@@ -18,6 +18,13 @@ export type OfflineQueueLoadResult = {
   warning: string | null;
 };
 
+export type OfflineQueueCleanupResult = {
+  alerts: AlertRecord[];
+  items: OfflineQueueItem[];
+  removedCount: number;
+  warning: string | null;
+};
+
 export type OfflineReconciliationResult = {
   alerts: AlertRecord[];
   reconciledCount: number;
@@ -107,6 +114,66 @@ export function enqueueOfflineRecord(alert: AlertRecord, storage?: StorageLike):
   } catch {
     return "The offline queue could not be saved. Check available browser storage.";
   }
+}
+
+export function removeOfflineRecord(alertId: string, storage?: StorageLike): string | null {
+  try {
+    const target = storage ?? window.localStorage;
+    const queue = loadOfflineQueue(target);
+    if (queue.warning) return queue.warning;
+    const item = queue.items.find((current) => current.alert.id === alertId);
+    return item ? removeQueueItem(alertId, item.updatedAt, target) : null;
+  } catch {
+    return "The offline queue could not be updated. Check available browser storage.";
+  }
+}
+
+export function removeInactiveOfflineRecords(
+  alerts: AlertRecord[],
+  storage?: StorageLike,
+): OfflineQueueCleanupResult {
+  let target: StorageLike;
+  try {
+    target = storage ?? window.localStorage;
+  } catch {
+    return {
+      alerts,
+      items: [],
+      removedCount: 0,
+      warning: "Offline queue storage could not be accessed. Keep this browser data intact.",
+    };
+  }
+  const queue = loadOfflineQueue(target);
+  if (queue.warning) {
+    return { alerts, items: queue.items, removedCount: 0, warning: queue.warning };
+  }
+
+  const recoveredAlerts = recoverQueuedAlerts(alerts, queue.items);
+  const alertById = new Map(recoveredAlerts.map((alert) => [alert.id, alert]));
+  const items = queue.items.filter((item) => alertById.get(item.alert.id)?.status === "ACTIVE");
+  const removedCount = queue.items.length - items.length;
+  if (removedCount === 0) {
+    return { alerts: recoveredAlerts, items, removedCount, warning: null };
+  }
+
+  const historyWarning = saveAlerts(recoveredAlerts, target);
+  if (historyWarning) {
+    return {
+      alerts: recoveredAlerts,
+      items: queue.items,
+      removedCount: 0,
+      warning: `${historyWarning} Inactive records remain in the offline queue.`,
+    };
+  }
+  const queueWarning = saveQueue(items, target);
+  return {
+    alerts: recoveredAlerts,
+    items: queueWarning ? queue.items : items,
+    removedCount: queueWarning ? 0 : removedCount,
+    warning: queueWarning
+      ? `${queueWarning} Inactive records remain in the previous local queue copy.`
+      : null,
+  };
 }
 
 export function hasConfiguredSyncEndpoint(
@@ -236,7 +303,8 @@ export function recoverQueuedAlerts(
   const recovered = new Map(alerts.map((alert) => [alert.id, alert]));
   for (const item of items) {
     const existing = recovered.get(item.alert.id);
-    if (!existing || item.updatedAt >= latestAlertActivity(existing)) {
+    if (existing && existing.status !== "ACTIVE") continue;
+    if (item.alert.status !== "ACTIVE" || !existing || item.updatedAt >= latestAlertActivity(existing)) {
       recovered.set(item.alert.id, item.alert);
     }
   }

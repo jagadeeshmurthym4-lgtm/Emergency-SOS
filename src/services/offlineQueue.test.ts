@@ -5,6 +5,8 @@ import {
   hasConfiguredSyncEndpoint,
   loadOfflineQueue,
   OFFLINE_QUEUE_STORAGE_KEY,
+  removeInactiveOfflineRecords,
+  removeOfflineRecord,
   reconcileOfflineQueueLocally,
   syncPendingOfflineRecords,
 } from "./offlineQueue";
@@ -60,6 +62,43 @@ describe("offline SOS queue", () => {
     expect(queue.warning).toBeNull();
     expect(queue.items).toHaveLength(1);
     expect(queue.items[0]?.alert.events).toHaveLength(2);
+  });
+
+  it("removes only the cleared record from the pending queue", () => {
+    const clearedAlert = makeAlert("sos-cleared");
+    const otherAlert = makeAlert("sos-still-active");
+    enqueueOfflineRecord(clearedAlert);
+    enqueueOfflineRecord(otherAlert);
+
+    expect(removeOfflineRecord(clearedAlert.id)).toBeNull();
+
+    expect(loadOfflineQueue().items.map((item) => item.alert.id)).toEqual([otherAlert.id]);
+  });
+
+  it("migrates inactive legacy queue records into history before removing them", () => {
+    const activeAlert = makeAlert("sos-still-active");
+    const cancelledAlert: AlertRecord = {
+      ...makeAlert("sos-cancelled"),
+      status: "CANCELLED",
+      events: [{
+        id: "sos-cancelled-event",
+        type: "alert_cancelled",
+        timestamp: new Date(Date.now() + 1_000).toISOString(),
+        message: "The local SOS record was cancelled.",
+      }],
+    };
+    enqueueOfflineRecord(activeAlert);
+    enqueueOfflineRecord(cancelledAlert);
+
+    const result = removeInactiveOfflineRecords([]);
+
+    expect(result.warning).toBeNull();
+    expect(result.removedCount).toBe(1);
+    expect(result.alerts.map((alert) => alert.id)).toEqual([activeAlert.id, cancelledAlert.id]);
+    expect(result.items.map((item) => item.alert.id)).toEqual([activeAlert.id]);
+    expect(JSON.parse(localStorage.getItem(ALERT_STORAGE_KEY) ?? "null").alerts)
+      .toContainEqual(expect.objectContaining({ id: cancelledAlert.id, status: "CANCELLED" }));
+    expect(loadOfflineQueue().items.map((item) => item.alert.id)).toEqual([activeAlert.id]);
   });
 
   it("recovers queued records into local history while retaining them as pending", () => {

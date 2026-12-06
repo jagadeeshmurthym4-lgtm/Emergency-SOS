@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { transitionAlertStatus } from "./services/alerts";
 import type { AlertRecord } from "./types";
 
+const styles = readFileSync("src/styles.css", "utf8");
 const getCurrentPosition = vi.fn<Geolocation["getCurrentPosition"]>();
 const watchPosition = vi.fn<Geolocation["watchPosition"]>();
 const clearWatch = vi.fn<Geolocation["clearWatch"]>();
@@ -168,8 +170,10 @@ describe("Emergency SOS UI", () => {
 
     await user.click(screen.getByRole("button", { name: "Increase text size" }));
     expect(app).toHaveStyle({ "--text-zoom": "1.1" });
+    expect(screen.getByText("110%")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Decrease text size" }));
     expect(app).toHaveStyle({ "--text-zoom": "1" });
+    expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
   it("shows a real map without requesting GPS on application startup", () => {
@@ -216,6 +220,49 @@ describe("Emergency SOS UI", () => {
 
     expect(indicator()?.textContent?.trim()).toBe("OFFLINE");
     expect(indicator()?.querySelector("p, span")).toBeNull();
+  });
+
+  it("keeps pending local records separate from online connectivity status", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await activateSos(user);
+
+    expect(screen.getByText("ONLINE")).toBeInTheDocument();
+    expect(screen.queryByText("OFFLINE")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Pending local records/ })).toHaveTextContent("PENDING · LOCAL ONLY");
+    expect(screen.getByRole("region", { name: /Pending local records/ })).toHaveTextContent("Local only; no sync endpoint configured.");
+  });
+
+  it("shows the short-hold helper and uses the configured hold duration", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+      const button = screen.getByRole("button", { name: "Activate SOS" });
+      fireEvent.pointerDown(button, { button: 0 });
+      act(() => vi.advanceTimersByTime(1_999));
+      fireEvent.pointerUp(button, { button: 0 });
+
+      expect(screen.getByText("Hold for 2 seconds to trigger SOS")).toHaveAttribute("role", "status");
+      expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+
+      fireEvent.keyDown(button, { key: " " });
+      act(() => vi.advanceTimersByTime(1_999));
+      fireEvent.keyUp(button, { key: " " });
+      expect(screen.getByText("Hold for 2 seconds to trigger SOS")).toHaveAttribute("role", "status");
+      expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+
+      fireEvent.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Settings" }));
+      fireEvent.change(screen.getByLabelText("SOS hold duration"), { target: { value: "3" } });
+      fireEvent.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Overview" }));
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Activate SOS" }), { button: 0 });
+      act(() => vi.advanceTimersByTime(1_000));
+      fireEvent.pointerUp(screen.getByRole("button", { name: "Activate SOS" }), { button: 0 });
+
+      expect(screen.getByText("Hold for 3 seconds to trigger SOS")).toHaveAttribute("role", "status");
+      expect(screen.queryByRole("region", { name: "Active emergency" })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("updates the map marker from GPS requested by an explicit SOS action", async () => {
@@ -414,29 +461,70 @@ describe("Emergency SOS UI", () => {
   });
 
   it("increases and decreases the text zoom above its readable default", async () => {
+    const stylesheet = document.createElement("style");
+    stylesheet.textContent = styles;
+    document.head.append(stylesheet);
     const user = userEvent.setup();
     const { container } = render(<App />);
     const appShell = container.querySelector(".app-shell");
-    const decreaseButton = screen.getByRole("button", { name: "Decrease text size" });
-    const increaseButton = screen.getByRole("button", { name: "Increase text size" });
+    try {
+      const decreaseButton = screen.getByRole("button", { name: "Decrease text size" });
+      const increaseButton = screen.getByRole("button", { name: "Increase text size" });
 
-    expect(appShell).toHaveStyle({ "--text-zoom": "1" });
-    expect(decreaseButton).toBeDisabled();
-    await user.click(increaseButton);
-    expect(appShell).toHaveClass("app-shell--large-text");
-    expect(appShell).toHaveStyle({ "--text-zoom": "1.1" });
-    await user.click(increaseButton);
-    expect(appShell).toHaveStyle({ "--text-zoom": "1.2" });
-    await user.click(decreaseButton);
-    expect(appShell).toHaveStyle({ "--text-zoom": "1.1" });
-    await user.click(decreaseButton);
-    expect(appShell).not.toHaveClass("app-shell--large-text");
-    expect(appShell).toHaveStyle({ "--text-zoom": "1" });
+      expect(appShell).toHaveStyle({ "--text-zoom": "1" });
+      expect(decreaseButton).toBeDisabled();
+      await user.click(increaseButton);
+      expect(appShell).toHaveClass("app-shell--large-text");
+      expect(appShell).toHaveStyle({ "--text-zoom": "1.1" });
+      expect(screen.getByText("110%")).toBeInTheDocument();
+      await user.click(increaseButton);
+      expect(appShell).toHaveStyle({ "--text-zoom": "1.2" });
+      await user.click(decreaseButton);
+      expect(appShell).toHaveStyle({ "--text-zoom": "1.1" });
+      await user.click(decreaseButton);
+      expect(appShell).not.toHaveClass("app-shell--large-text");
+      expect(appShell).toHaveStyle({ "--text-zoom": "1" });
+      expect(screen.getByText("100%")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Toggle high contrast" }));
+      await user.click(screen.getByRole("button", { name: "Toggle high contrast" }));
 
-    expect(appShell).toHaveClass("app-shell--high-contrast");
-    expect(screen.getByRole("button", { name: "Toggle high contrast" })).toHaveAttribute("aria-pressed", "true");
+      expect(appShell).toHaveClass("app-shell--high-contrast");
+      expect(screen.getByRole("button", { name: "Toggle high contrast" })).toHaveAttribute("aria-pressed", "true");
+      expect(getComputedStyle(screen.getByText(/Hold the SOS button for/)).color).toBe("rgb(226, 232, 240)");
+      expect(getComputedStyle(screen.getByText("HOLD 2 SEC")).whiteSpace).toBe("nowrap");
+      expect(getComputedStyle(container.querySelector(".topbar-help + .topbar-profile")!).marginLeft).toBe("8px");
+    } finally {
+      stylesheet.remove();
+    }
+  });
+
+  it("uses the requested breadcrumb labels and singular trusted-circle count", async () => {
+    seedTrustedContact();
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByText("1 person")).toBeInTheDocument();
+
+    const navigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    await user.click(navigation.getByRole("button", { name: "Help someone" }));
+    expect(screen.getByText("Help someone", { selector: ".topbar-context strong" })).toBeInTheDocument();
+    await user.click(navigation.getByRole("button", { name: "Nearby services" }));
+    expect(screen.getByText("Nearby services", { selector: ".topbar-context strong" })).toBeInTheDocument();
+  });
+
+  it("pluralizes trusted-circle counts", () => {
+    seedTrustedContact();
+    const storedContacts = JSON.parse(localStorage.getItem("emergency-sos.contacts.v1") ?? "null");
+    storedContacts.contacts.push({
+      ...storedContacts.contacts[0],
+      id: "trusted-contact-2",
+      name: "Arun Sharma",
+      phone: "+91 98765 43211",
+    });
+    localStorage.setItem("emergency-sos.contacts.v1", JSON.stringify(storedContacts));
+    render(<App />);
+
+    expect(screen.getByText("2 people")).toBeInTheDocument();
   });
 
   it("traps keyboard focus in dialogs and restores it when closed", async () => {

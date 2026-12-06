@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NearbyServices } from "./NearbyServices";
@@ -53,6 +53,23 @@ describe("Nearby Services screen", () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("alert")).toHaveTextContent(/permission was denied/i);
     expect(screen.queryByText(/Latitude/)).not.toBeInTheDocument();
+  });
+
+  it("shows the nearby offline blocker only while the browser is offline", () => {
+    render(<NearbyServices onLocation={vi.fn()} onNavigate={vi.fn()} />);
+
+    expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
+    act(() => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("You are offline.");
+
+    act(() => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
   });
 
   it("shows a real selected place and reports an OSRM route failure", async () => {

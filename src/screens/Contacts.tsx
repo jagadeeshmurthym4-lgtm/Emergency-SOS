@@ -16,10 +16,12 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
   const [editing, setEditing] = useState<Contact | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Contact | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   function openEditor(contact: Contact | null = null) {
     setEditing(contact);
     setFormError(null);
+    setPhoneError(null);
     setEditorOpen(true);
   }
 
@@ -37,11 +39,12 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
       return;
     }
     if (!normalizedPhone) {
-      setFormError("Enter a valid Indian mobile number: 10 digits starting with 6–9, optionally with +91.");
+      setPhoneError("Enter a valid 10-digit Indian mobile number (+91).");
       return;
     }
+    setPhoneError(null);
     if (contacts.some((contact) => contact.id !== editing?.id && normalizeIndianPhone(contact.phone) === normalizedPhone)) {
-      setFormError("That phone number is already saved to another contact.");
+      setPhoneError("That phone number is already saved to another contact.");
       return;
     }
 
@@ -119,7 +122,7 @@ export function Contacts({ contacts, onContactsChange }: ContactsProps) {
           <form className="contact-form" noValidate onSubmit={saveContact}>
             <label>Full name<input autoFocus defaultValue={editing?.name ?? ""} maxLength={80} name="name" placeholder="e.g. Sam Taylor" required /></label>
             <label>Relationship<input defaultValue={editing?.relationship ?? ""} maxLength={60} name="relationship" placeholder="e.g. Friend, sibling" /></label>
-            <label>Indian mobile number<input defaultValue={editing?.phone ?? ""} name="phone" placeholder="+91 98765 43210" required type="tel" /></label>
+            <label>Indian mobile number<input aria-describedby={phoneError ? "contact-phone-error" : undefined} aria-invalid={Boolean(phoneError)} defaultValue={editing?.phone ?? ""} name="phone" onChange={() => setPhoneError(null)} placeholder="+91 98765 43210" required type="tel" />{phoneError && <span className="contact-form-error" id="contact-phone-error" role="alert">{phoneError}</span>}</label>
             <label className="emergency-contact-checkbox"><input defaultChecked={editing?.isEmergencyContact ?? false} name="isEmergencyContact" type="checkbox" /><span><Heart size={15} /> Mark as an emergency contact</span></label>
             {formError && <p className="contact-form-error" role="alert">{formError}</p>}
             <p className="form-hint">Use a 10-digit Indian mobile number starting with 6–9, optionally with +91.</p>

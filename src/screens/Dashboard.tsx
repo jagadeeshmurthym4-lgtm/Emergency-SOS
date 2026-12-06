@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -19,6 +19,8 @@ import { WorldMap } from "../components/WorldMap";
 import type { AlertRecord, Contact, LocationState, Screen } from "../types";
 import type { LiveLocationStatus } from "../services/geolocation";
 import { advanceResponderSimulation, createResponderSimulation, type ResponderSimulation } from "../services/responderSimulation";
+import type { Language } from "../services/language";
+import { translate } from "../services/language";
 
 type DashboardProps = {
   alerts: AlertRecord[];
@@ -40,6 +42,7 @@ type DashboardProps = {
   onRequestLocation: (alertId: string) => void;
   onResolve: (alertId: string) => void;
   onDismissNotice: () => void;
+  language: Language;
 };
 
 export function Dashboard({
@@ -62,10 +65,12 @@ export function Dashboard({
   onRequestLocation,
   onResolve,
   onDismissNotice,
+  language,
 }: DashboardProps) {
   const [responderSimulation, setResponderSimulation] = useState<ResponderSimulation | null>(null);
   const [holdingSos, setHoldingSos] = useState(false);
   const [holdFeedback, setHoldFeedback] = useState<string | null>(null);
+  const [sosAnnouncement, setSosAnnouncement] = useState("");
   const holdTimerRef = useRef<number | null>(null);
   const holdFeedbackTimerRef = useRef<number | null>(null);
   const now = new Date();
@@ -118,12 +123,19 @@ export function Dashboard({
     setResponderSimulation(null);
   }
 
+  function cancelAlert(alertId: string) {
+    onCancel(alertId);
+    setSosAnnouncement("SOS cancelled");
+  }
+
   function cancelSosHold(showFeedback = false) {
     const holdWasInProgress = holdTimerRef.current !== null;
     if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
     holdTimerRef.current = null;
     setHoldingSos(false);
-    if (!showFeedback || !holdWasInProgress) return;
+    if (!holdWasInProgress) return;
+    setSosAnnouncement("SOS cancelled");
+    if (!showFeedback) return;
     setHoldFeedback(`Hold for ${holdSeconds} seconds to trigger SOS`);
     if (holdFeedbackTimerRef.current !== null) window.clearTimeout(holdFeedbackTimerRef.current);
     holdFeedbackTimerRef.current = window.setTimeout(() => {
@@ -138,9 +150,11 @@ export function Dashboard({
     holdFeedbackTimerRef.current = null;
     setHoldFeedback(null);
     setHoldingSos(true);
+    setSosAnnouncement("Holding SOS...");
     holdTimerRef.current = window.setTimeout(() => {
       holdTimerRef.current = null;
       setHoldingSos(false);
+      setSosAnnouncement("SOS record created");
       onActivate();
     }, holdSeconds * 1_000);
   }
@@ -164,7 +178,7 @@ export function Dashboard({
         <div>
           <div className="eyebrow">{todayLabel} <span className="eyebrow-divider">/</span> YOUR SAFETY SPACE</div>
           <h1>{name ? `${greeting}, ${name}` : "Your safety space"} <svg aria-hidden="true" className="wave-icon" fill="none" viewBox="0 0 20 20"><path d="m10 1.5 1.7 5.2 5.2 1.7-5.2 1.7L10 15.3l-1.7-5.2-5.2-1.7 5.2-1.7L10 1.5Z" fill="currentColor" /><path d="m16.1 12.8.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8.8-2.4Z" fill="currentColor" /></svg></h1>
-          <p>Manage your safety plan and location when you request it.</p>
+          <p>{translate(language, "dashboard.subtitle")}</p>
         </div>
         <div className="heading-side-note"><span className="status-pulse" /> Personal SOS dashboard</div>
       </header>
@@ -174,8 +188,8 @@ export function Dashboard({
         <div className="sos-hero-orb sos-hero-orb--two" />
         <div className="sos-copy">
           <span className="sos-kicker"><span className="sos-kicker-dot" /> YOUR PERSONAL SAFETY PLAN</span>
-          <h2>Help is close<br />at hand.</h2>
-          <p id="sos-hold-instructions">Hold the SOS button for {holdSeconds} seconds to create a local record. No emergency services are contacted.</p>
+          <h2>{translate(language, "dashboard.hero_title")}</h2>
+          <p id="sos-hold-instructions">{translate(language, "dashboard.hero_subtitle", { seconds: holdSeconds })}</p>
         </div>
         <div className="sos-control-wrap">
           <button
@@ -184,6 +198,7 @@ export function Dashboard({
             className={`sos-button ${activeAlert ? "sos-button--active" : ""}${holdingSos ? " sos-button--holding" : ""}`}
             disabled={Boolean(activeAlert) || cooldownRemaining > 0}
             onContextMenu={(event) => event.preventDefault()}
+            onBlur={() => cancelSosHold()}
             onKeyDown={(event) => {
               if ((event.key === " " || event.key === "Enter") && !event.repeat) {
                 event.preventDefault();
@@ -201,14 +216,19 @@ export function Dashboard({
             onPointerUp={() => cancelSosHold(true)}
             type="button"
           >
-            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? "ACTIVE" : cooldownRemaining > 0 ? `${Math.ceil(cooldownRemaining / 1_000)} SEC` : holdingSos ? "KEEP HOLDING" : `HOLD ${holdSeconds} SEC`}</small></span>
+            <span className="sos-button-inner"><Siren size={27} strokeWidth={1.8} /><strong>SOS</strong><small>{activeAlert ? translate(language, "sos.active") : cooldownRemaining > 0 ? translate(language, "sos.cooldown", { seconds: Math.ceil(cooldownRemaining / 1_000) }) : holdingSos ? translate(language, "sos.holding") : translate(language, "sos.hold", { seconds: holdSeconds })}</small></span>
           </button>
+          <svg aria-hidden="true" className={`sos-progress-ring${holdingSos ? " sos-progress-ring--active" : ""}`} viewBox="0 0 120 120" style={{ "--hold-duration": `${holdSeconds}s` } as CSSProperties}>
+            <circle className="sos-progress-ring-track" cx="60" cy="60" r="56" />
+            <circle className="sos-progress-ring-progress" cx="60" cy="60" r="56" />
+          </svg>
           <span className="sos-ring sos-ring--one" />
           <span className="sos-ring sos-ring--two" />
         </div>
       </section>
 
       {holdFeedback && <p aria-atomic="true" className="sos-hold-feedback" role="status">{holdFeedback}</p>}
+      <span aria-atomic="true" aria-live="polite" className="sr-only" role="status">{sosAnnouncement}</span>
 
       {notice && <div className="activation-notice" role="status"><span>{notice}</span><button aria-label="Dismiss SOS status" onClick={onDismissNotice} type="button">Dismiss</button></div>}
 
@@ -219,7 +239,7 @@ export function Dashboard({
           location={liveLocation}
           locationStatus={liveLocationStatus}
           onActivate={onActivate}
-          onCancel={onCancel}
+          onCancel={cancelAlert}
           onNavigate={onNavigate}
         />
       )}
@@ -265,7 +285,7 @@ export function Dashboard({
         <ActiveAlertPanel
           alert={activeAlert}
           isRequestingLocation={isRequestingLocation}
-          onCancel={onCancel}
+          onCancel={cancelAlert}
           onRequestLocation={onRequestLocation}
           onResolve={onResolve}
         />
@@ -350,12 +370,14 @@ export function Dashboard({
         </article>
       </section>
 
-      <section aria-label="Quick actions" className="quick-actions-row">
-        <div className="quick-actions-label"><span className="card-overline">QUICK ACTIONS</span><span>Plan ahead, feel prepared.</span></div>
-        <button className="quick-action" onClick={() => onNavigate("Emergency actions")} type="button"><span className="quick-action-icon quick-action-icon--red"><Phone size={17} /></span><span>Emergency numbers</span><ArrowRight size={15} /></button>
-        <button className="quick-action" onClick={() => onNavigate("Trusted contacts")} type="button"><span className="quick-action-icon quick-action-icon--violet"><UsersRound size={17} /></span><span>Update your circle</span><ArrowRight size={15} /></button>
-        <button className="quick-action" onClick={() => onNavigate("Nearby Services")} type="button"><span className="quick-action-icon quick-action-icon--violet"><MapPin size={17} /></span><span>Nearby services</span><ArrowRight size={15} /></button>
-        <button className="quick-action quick-action--bystander" onClick={() => onNavigate("Bystander Mode")} type="button"><span className="quick-action-icon quick-action-icon--red"><HeartHandshake size={17} /></span><span>Help someone</span><ArrowRight size={15} /></button>
+      <section aria-label={translate(language, "quick.title")} className="quick-actions-row">
+        <div className="quick-actions-label"><span className="card-overline">{translate(language, "quick.title")}</span><span>{translate(language, "quick.subtitle")}</span></div>
+        <a className="quick-action" href="tel:112"><span className="quick-action-icon quick-action-icon--red"><Phone size={17} /></span><span>{translate(language, "helpline.national")}</span></a>
+        <a className="quick-action" href="tel:181"><span className="quick-action-icon quick-action-icon--red"><Phone size={17} /></span><span>{translate(language, "helpline.women")}</span></a>
+        <a className="quick-action" href="tel:1098"><span className="quick-action-icon quick-action-icon--red"><Phone size={17} /></span><span>{translate(language, "helpline.child")}</span></a>
+        <button className="quick-action" onClick={() => onNavigate("Trusted contacts")} type="button"><span className="quick-action-icon quick-action-icon--violet"><UsersRound size={17} /></span><span>{translate(language, "quick.contacts")}</span><ArrowRight size={15} /></button>
+        <button className="quick-action" onClick={() => onNavigate("Nearby Services")} type="button"><span className="quick-action-icon quick-action-icon--violet"><MapPin size={17} /></span><span>{translate(language, "quick.nearby")}</span><ArrowRight size={15} /></button>
+        <button className="quick-action quick-action--bystander" onClick={() => onNavigate("Bystander Mode")} type="button"><span className="quick-action-icon quick-action-icon--red"><HeartHandshake size={17} /></span><span>{translate(language, "quick.bystander")}</span><ArrowRight size={15} /></button>
       </section>
     </div>
   );

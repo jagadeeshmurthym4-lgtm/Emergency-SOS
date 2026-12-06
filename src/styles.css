@@ -262,7 +262,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .history-detail-timeline { margin-top: 16px; }
 .history-detail-timeline > .card-overline { display: block; margin-bottom: 9px; }
 .no-events-copy { margin: 14px 0 10px; color: #99a3b0; font-size: 8px; line-height: 1.55; }
-.active-emergency-card { padding: 18px; border: 1px solid #f2d5d4; border-radius: 12px; background: linear-gradient(145deg, #fff, #fffafa); box-shadow: 0 4px 14px #b33a3a0c; }
+.active-emergency-card { padding: 18px; border: 1px solid #f2d5d4; border-radius: 12px; color: #172338; background: #fff; box-shadow: 0 4px 14px #b33a3a0c; }
 .active-emergency-heading { display: flex; align-items: center; gap: 10px; }
 .active-emergency-icon { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 11px; color: #d94d52; background: #fff0ef; }
 .active-emergency-title { flex: 1; }
@@ -1264,6 +1264,37 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .wave-icon { width: 18px; height: 18px; vertical-align: 1px; color: #e8b665; }
 .sos-button { touch-action: none; user-select: none; }
 .sos-button--holding { transform: scale(.96); box-shadow: 0 0 0 8px #ffffff30, 0 7px 22px #ed494f75, inset 0 1px 0 #ffffff45; }
+.sos-progress-ring { width: 120px; height: 120px; position: absolute; z-index: 3; overflow: visible; transform: rotate(-90deg); pointer-events: none; }
+.sos-progress-ring-track, .sos-progress-ring-progress { fill: none; stroke-width: 3; }
+.sos-progress-ring-track { stroke: #ffffff3d; }
+.sos-progress-ring-progress { stroke: #fff; stroke-dasharray: 351.86; stroke-dashoffset: 351.86; stroke-linecap: round; }
+.sos-progress-ring--active .sos-progress-ring-progress { animation: sos-hold-progress var(--hold-duration) linear forwards; }
+@keyframes sos-hold-progress { to { stroke-dashoffset: 0; } }
+.sr-only { width: 1px; height: 1px; position: absolute; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.language-switcher { display: inline-flex; align-items: center; }
+.language-switcher select { min-height: 34px; padding: 4px 24px 4px 9px; border: 1px solid #e8edf2; border-radius: 8px; color: #425168; background: #fff; font: inherit; font-size: 10px; }
+.quick-actions-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.quick-actions-label { grid-column: 1 / -1; }
+.quick-action { min-width: 0; }
+.quick-action[href] { text-decoration: none; }
+.quick-action[href]:focus-visible { outline: 3px solid #bd3238; outline-offset: 3px; }
+.profile-phone-input { flex-wrap: wrap; }
+.profile-phone-input > input { flex: 1 1 180px; }
+.profile-phone-input > .contact-form-error { width: 100%; }
+.app-shell--high-contrast .active-emergency-card,
+.app-shell--high-contrast .modal-card { border: 2px solid #000; color: #000; background: #fff; }
+.app-shell--high-contrast :is(.active-emergency-card, .modal-card) :is(h2, p, span, strong, time, code, label) { color: #000; }
+.app-shell--high-contrast :is(.active-emergency-card, .modal-card) .secondary-button { border: 2px solid #000; color: #000; background: #fff; }
+.app-shell--high-contrast :is(.active-emergency-card, .modal-card) :is(.danger-button, .primary-button) { border: 2px solid #000; color: #fff; background: #8f151b; }
+
+@media (max-width: 850px) {
+  .quick-actions-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .quick-actions-row { grid-template-columns: minmax(0, 1fr); }
+  .language-switcher select { min-height: 44px; padding-left: 6px; }
+}
 .app-shell .demo-tag { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; }
 .app-shell .status-badge { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; }
 .app-shell--high-contrast :focus-visible { outline: 3px solid #000; outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }

@@ -12,6 +12,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Screen } from "../types";
+import type { Language, TranslationKey } from "../services/language";
+import { translate } from "../services/language";
 
 const navigation: { label: Screen; icon: LucideIcon }[] = [
   { label: "Overview", icon: LayoutDashboard },
@@ -28,6 +30,18 @@ type NavigationProps = {
   active: Screen;
   onNavigate: (screen: Screen) => void;
   profileName?: string;
+  language: Language;
+};
+
+const navigationKeys: Record<Screen, TranslationKey> = {
+  Overview: "nav.overview",
+  "Nearby Services": "nav.nearby",
+  "Trusted contacts": "nav.contacts",
+  "Alert history": "nav.history",
+  "Bystander Mode": "nav.bystander",
+  "Emergency actions": "nav.actions",
+  Profile: "nav.profile",
+  Settings: "nav.settings",
 };
 
 function Brand() {
@@ -39,12 +53,12 @@ function Brand() {
   );
 }
 
-export function Sidebar({ active, onNavigate, profileName = "" }: NavigationProps) {
+export function Sidebar({ active, onNavigate, profileName = "", language }: NavigationProps) {
   const initials = profileName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return (
     <aside className="sidebar">
       <Brand />
-      <div className="sidebar-label">WORKSPACE</div>
+      <div className="sidebar-label">{translate(language, "workspace")}</div>
       <nav aria-label="Main navigation" className="sidebar-nav">
         {navigation.map(({ label, icon: Icon }) => (
           <button
@@ -56,7 +70,7 @@ export function Sidebar({ active, onNavigate, profileName = "" }: NavigationProp
             type="button"
           >
             <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
-            <span>{label === "Bystander Mode" ? "Help someone" : label === "Nearby Services" ? "Nearby services" : label}</span>
+            <span>{translate(language, navigationKeys[label])}</span>
             {label === "Overview" && <span className="nav-live-dot" />}
           </button>
         ))}
@@ -73,7 +87,7 @@ export function Sidebar({ active, onNavigate, profileName = "" }: NavigationProp
   );
 }
 
-export function MobileNavigation({ active, onNavigate }: NavigationProps) {
+export function MobileNavigation({ active, onNavigate, language }: NavigationProps) {
   const mobileItems = navigation.filter(({ label }) => label !== "Settings");
 
   return (
@@ -81,14 +95,14 @@ export function MobileNavigation({ active, onNavigate }: NavigationProps) {
       {mobileItems.map(({ label, icon: Icon }) => (
         <button
           aria-current={active === label ? "page" : undefined}
-          aria-label={label === "Bystander Mode" ? "Help someone" : label === "Nearby Services" ? "Nearby services" : label}
+          aria-label={translate(language, navigationKeys[label])}
           className={`mobile-nav-item ${active === label ? "is-active" : ""}`}
           key={label}
           onClick={() => onNavigate(label)}
           type="button"
         >
           <Icon aria-hidden="true" size={19} strokeWidth={1.8} />
-          <span>{label === "Trusted contacts" ? "Contacts" : label === "Emergency actions" ? "Actions" : label === "Alert history" ? "History" : label === "Bystander Mode" ? "Help someone" : label === "Nearby Services" ? "Nearby" : label}</span>
+          <span>{translate(language, navigationKeys[label])}</span>
         </button>
       ))}
       <button
@@ -98,7 +112,7 @@ export function MobileNavigation({ active, onNavigate }: NavigationProps) {
         type="button"
       >
         <Settings aria-hidden="true" size={19} strokeWidth={1.8} />
-        <span>Settings</span>
+        <span>{translate(language, "nav.settings")}</span>
       </button>
     </nav>
   );

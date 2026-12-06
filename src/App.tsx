@@ -10,6 +10,7 @@ import { History } from "./screens/History";
 import { Profile, type UserProfile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
 import { NearbyServices } from "./screens/NearbyServices";
+import { isLanguage, loadLanguage, saveLanguage, SUPPORTED_LANGUAGES, translate, type Language } from "./services/language";
 import { createId, loadAlerts, saveAlerts, transitionAlertStatus } from "./services/alerts";
 import { loadContacts, saveContacts } from "./services/contacts";
 import { requestCurrentLocation, type LiveLocationStatus } from "./services/geolocation";
@@ -84,6 +85,7 @@ export default function App() {
   const [isRetryingQueue, setIsRetryingQueue] = useState(false);
   const [textZoom, setTextZoom] = useState(MIN_TEXT_ZOOM);
   const [highContrast, setHighContrast] = useState(false);
+  const [language, setLanguage] = useState<Language>(() => loadLanguage());
   const alertsRef = useRef(initialAlerts.alerts);
   const liveLocationRef = useRef<AlertRecord["location"]>(null);
   const retryingQueueRef = useRef(false);
@@ -142,11 +144,22 @@ export default function App() {
   const combinedStorageWarning = [storageWarning, contactStorageWarning].filter(Boolean).join(" ");
   const cooldownRemaining = Math.max(0, Math.min(SOS_COOLDOWN_MS, SOS_COOLDOWN_MS - (clock - lastActivationAtRef.current)));
   const syncEndpointAvailable = hasConfiguredSyncEndpoint(SOS_SYNC_ENDPOINT);
-  const breadcrumbLabel = activeScreen === "Bystander Mode"
-    ? "Help someone"
+  const breadcrumbKey = activeScreen === "Bystander Mode"
+    ? "nav.bystander"
     : activeScreen === "Nearby Services"
-      ? "Nearby services"
-      : activeScreen;
+      ? "nav.nearby"
+      : activeScreen === "Trusted contacts"
+        ? "nav.contacts"
+        : activeScreen === "Alert history"
+          ? "nav.history"
+          : activeScreen === "Emergency actions"
+            ? "nav.actions"
+            : activeScreen === "Overview"
+              ? "nav.overview"
+              : activeScreen === "Profile"
+                ? "nav.profile"
+                : "nav.settings";
+  const breadcrumbLabel = translate(language, breadcrumbKey);
 
   function showNotice(title: string, message: string) {
     setNotice({ title, message });
@@ -425,6 +438,13 @@ export default function App() {
     setStorageWarning(savePreferences(nextPreferences));
   }
 
+  function updateLanguage(value: string) {
+    if (!isLanguage(value)) return;
+    setLanguage(value);
+    const warning = saveLanguage(value);
+    if (warning) setStorageWarning(warning);
+  }
+
   function clearAppData(): string | null {
     const error = clearLocalAppData();
     if (error) return error;
@@ -436,6 +456,7 @@ export default function App() {
     setMedicalId(EMPTY_MEDICAL_ID);
     setProfileOptIn(false);
     setPreferences(DEFAULT_PREFERENCES);
+    setLanguage("en");
     setStorageWarning(null);
     setContactStorageWarning(null);
     setLiveLocation(null);
@@ -464,6 +485,7 @@ export default function App() {
     setMedicalId(loadedProfile.medicalId);
     setProfileOptIn(hasStoredProfileOptIn());
     setPreferences(loadPreferences());
+    setLanguage(loadLanguage());
     setStorageWarning(loadedAlerts.warning ?? loadedQueue.warning);
     setContactStorageWarning(loadedContacts.warning);
   }
@@ -546,6 +568,7 @@ export default function App() {
             liveLocationStatus={liveLocationStatus}
             isRequestingLocation={requestingLocationAlertId === activeAlert?.id}
             locationState={activeAlert?.locationState ?? latestAlert?.locationState ?? "idle"}
+            language={language}
             name={profile.name}
             notice={activationNotice}
             onActivate={activateAlert}
@@ -563,11 +586,17 @@ export default function App() {
 
   return (
     <div className={`app-shell${textZoom > MIN_TEXT_ZOOM ? " app-shell--large-text" : ""}${highContrast ? " app-shell--high-contrast" : ""}`} style={appShellStyle}>
-      <Sidebar active={activeScreen} onNavigate={navigateToScreen} profileName={profile.name} />
+      <Sidebar active={activeScreen} language={language} onNavigate={navigateToScreen} profileName={profile.name} />
       <div className="app-main">
         <header className="topbar">
           <div className="topbar-context"><span className="topbar-context-mark">S</span><span>Emergency SOS</span><span className="topbar-slash">/</span><strong>{breadcrumbLabel}</strong></div>
           <div className="topbar-actions">
+            <label className="language-switcher">
+              <span className="sr-only">{translate(language, "language.label")}</span>
+              <select aria-label={translate(language, "language.label")} onChange={(event) => updateLanguage(event.target.value)} value={language}>
+                {SUPPORTED_LANGUAGES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
             <div aria-label="Text size controls" className="text-zoom-controls" role="group">
               <button aria-label="Decrease text size" className="accessibility-toggle" disabled={textZoom <= MIN_TEXT_ZOOM} onClick={() => changeTextZoom(-1)} type="button">A−</button>
               <button aria-label="Increase text size" className="accessibility-toggle" disabled={textZoom >= MAX_TEXT_ZOOM} onClick={() => changeTextZoom(1)} type="button">A+</button>
@@ -635,7 +664,7 @@ export default function App() {
           <footer className="app-footer"><span>Emergency SOS <i>·</i> Local records</span><span>Browser GPS · session-only profile <b>♥</b></span></footer>
         </main>
       </div>
-      <MobileNavigation active={activeScreen} onNavigate={navigateToScreen} />
+      <MobileNavigation active={activeScreen} language={language} onNavigate={navigateToScreen} />
       {notice && (
         <Modal onClose={() => setNotice(null)} title={notice.title} eyebrow="APP INFO">
           <p className="modal-body-copy">{notice.message}</p>

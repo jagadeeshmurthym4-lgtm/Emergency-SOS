@@ -252,13 +252,18 @@ describe("Emergency SOS UI", () => {
 
   it("keeps pending local records separate from online connectivity status", async () => {
     const user = userEvent.setup();
-    render(<App />);
+    const { container } = render(<App />);
     await activateSos(user);
 
     expect(screen.getByText("ONLINE")).toBeInTheDocument();
     expect(screen.queryByText("OFFLINE")).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: /Pending local records/ })).toHaveTextContent("PENDING · LOCAL ONLY");
     expect(screen.getByRole("region", { name: /Pending local records/ })).toHaveTextContent("Local only; no sync endpoint configured.");
+    const quickActions = container.querySelector(".quick-actions-row");
+    const pendingRecords = container.querySelector(".pending-records");
+    expect(quickActions).not.toBeNull();
+    expect(pendingRecords).not.toBeNull();
+    expect(quickActions!.compareDocumentPosition(pendingRecords!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("uses browser connectivity rather than an offline event or pending local records", async () => {
@@ -721,6 +726,54 @@ describe("Emergency SOS UI", () => {
     expect(stored.alerts[0].status).toBe("CANCELLED");
     expect(stored.alerts[0].events.at(-1).type).toBe("alert_cancelled");
     expect(Number.isNaN(Date.parse(stored.alerts[0].events.at(-1).timestamp))).toBe(false);
+    expect(JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null").items).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: /Pending local records/ })).not.toBeInTheDocument();
+    expect(screen.getByText("1 local record")).toBeInTheDocument();
+    expect(screen.getByText("Saved alert records").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByRole("region", { name: "Recent alert history" })).toHaveTextContent("CANCELLED");
+
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Alert history" }));
+    expect(screen.getByText("CANCELLED")).toBeInTheDocument();
+    expect(screen.getByText("1", { selector: ".heading-count-number" })).toBeInTheDocument();
+  });
+
+  it("removes legacy cancelled queue entries without losing their alert history", async () => {
+    const timestamp = new Date().toISOString();
+    const cancelledAlert: AlertRecord = {
+      id: "sos-legacy-cancelled",
+      activatedAt: timestamp,
+      status: "CANCELLED",
+      location: null,
+      locationState: "idle",
+      locationError: null,
+      events: [{
+        id: "sos-legacy-cancelled-event",
+        type: "alert_cancelled",
+        timestamp,
+        message: "The local SOS record was cancelled.",
+      }],
+    };
+    localStorage.setItem("emergency-sos.alerts.v1", JSON.stringify({ version: 1, alerts: [cancelledAlert] }));
+    localStorage.setItem("emergency-sos.offline-queue.v1", JSON.stringify({
+      version: 1,
+      items: [{
+        alert: cancelledAlert,
+        updatedAt: timestamp,
+        attempts: 0,
+        lastAttemptAt: null,
+        lastError: null,
+      }],
+    }));
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.queryByRole("region", { name: /Pending local records/ })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null").items).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem("emergency-sos.alerts.v1") ?? "null").alerts)
+      .toContainEqual(expect.objectContaining({ id: cancelledAlert.id, status: "CANCELLED" }));
+    await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Alert history" }));
+    expect(screen.getByText("CANCELLED")).toBeInTheDocument();
   });
 
   it("requires confirmation to resolve and persists the resolved status and timestamp", async () => {
@@ -738,6 +791,8 @@ describe("Emergency SOS UI", () => {
     expect(stored.alerts[0].status).toBe("RESOLVED");
     expect(stored.alerts[0].events.at(-1).type).toBe("alert_resolved");
     expect(Number.isNaN(Date.parse(stored.alerts[0].events.at(-1).timestamp))).toBe(false);
+    expect(JSON.parse(localStorage.getItem("emergency-sos.offline-queue.v1") ?? "null").items).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: /Pending local records/ })).not.toBeInTheDocument();
     view.unmount();
     render(<App />);
     await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Alert history" }));
